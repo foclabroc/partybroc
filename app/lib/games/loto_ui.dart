@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,6 +7,7 @@ import '../widgets/avatar.dart';
 import '../widgets/countdown.dart';
 import '../widgets/fireworks.dart';
 import 'common_ui.dart';
+import 'loto_machine.dart';
 
 const _green = Color(0xFF3DAA3D);
 const _red = Color(0xFFE53935);
@@ -47,147 +46,6 @@ class LotoBall extends StatelessWidget {
       ),
     );
   }
-}
-
-/// La boule tirée sur la TV, version boulier : les boules tournent dans la sphère, puis une
-/// boule sort par le bas, grossit et vient se poser au centre avec un rebond
-class LotoDrumBall extends StatefulWidget {
-  const LotoDrumBall({super.key, required this.n, required this.size});
-  final int n;
-  final double size;
-
-  @override
-  State<LotoDrumBall> createState() => _LotoDrumBallState();
-}
-
-class _LotoDrumBallState extends State<LotoDrumBall> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
-  final _rand = math.Random();
-  List<_DrumBall> _balls = const [];
-
-  @override
-  void initState() {
-    super.initState();
-    _roll();
-  }
-
-  @override
-  void didUpdateWidget(covariant LotoDrumBall old) {
-    super.didUpdateWidget(old);
-    if (old.n != widget.n) _roll();
-  }
-
-  void _roll() {
-    _balls = [
-      for (var i = 0; i < 18; i++)
-        _DrumBall(1 + _rand.nextInt(90), _rand.nextDouble() * math.pi * 2, .6 + _rand.nextDouble() * .9, .35 + _rand.nextDouble() * .6),
-    ];
-    _c.forward(from: 0);
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.size;
-    return SizedBox(
-      width: s,
-      height: s,
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (_, _) {
-          final t = _c.value;
-          // 0 → 0,62 : le boulier tourne ; 0,55 → 1 : la boule sort et vient au centre
-          final drum = t < .62 ? 1.0 : (1 - (t - .62) / .2).clamp(0.0, 1.0);
-          final out = ((t - .55) / .45).clamp(0.0, 1.0);
-          return Stack(alignment: Alignment.center, children: [
-            if (drum > 0)
-              Opacity(
-                opacity: drum,
-                child: CustomPaint(size: Size(s, s), painter: _DrumPainter(_balls, t)),
-              ),
-            if (out > 0)
-              Builder(builder: (_) {
-                final move = Curves.easeOutCubic.transform((out / .6).clamp(0.0, 1.0));
-                final scale = out < .6 ? .14 + .86 * move : 1 + .12 * math.sin((out - .6) / .4 * math.pi) * (1 - (out - .6) / .4);
-                final dy = (1 - move) * s * .42;
-                return Transform.translate(
-                  offset: Offset(0, dy),
-                  child: Transform.scale(scale: scale, child: LotoBall(n: widget.n, size: s)),
-                );
-              }),
-          ]);
-        },
-      ),
-    );
-  }
-}
-
-class _DrumBall {
-  const _DrumBall(this.n, this.phase, this.speed, this.reach);
-  final int n;
-  final double phase, speed, reach;
-}
-
-class _DrumPainter extends CustomPainter {
-  _DrumPainter(this.balls, this.t);
-  final List<_DrumBall> balls;
-  final double t;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.width * .44;
-    // la sphère
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..shader = RadialGradient(center: const Alignment(-.3, -.4), colors: [Colors.white.withValues(alpha: .16), Colors.white.withValues(alpha: .03)])
-            .createShader(Rect.fromCircle(center: c, radius: r)),
-    );
-    // le boulier tourne de plus en plus lentement
-    final turn = (1 - math.pow(1 - t.clamp(0, .62) / .62, 2)) * math.pi * 7;
-    final wire = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..color = Colors.white.withValues(alpha: .28);
-    for (var k = 0; k < 4; k++) {
-      final w = (math.cos(turn + k * math.pi / 4)).abs() * r;
-      canvas.drawOval(Rect.fromCenter(center: c, width: w * 2, height: r * 2), wire);
-    }
-    // les boules qui tournent dedans (tassées vers le bas, comme avec la gravité)
-    final br = size.width * .06;
-    for (final b in balls) {
-      final a = b.phase + turn * b.speed;
-      final p = c + Offset(math.cos(a) * r * b.reach * .78, math.sin(a) * r * b.reach * .55 + r * .22);
-      final col = lotoBallColor(b.n);
-      canvas.drawCircle(
-        p,
-        br,
-        Paint()
-          ..shader = RadialGradient(center: const Alignment(-.4, -.4), colors: [Color.lerp(col, Colors.white, .5)!, col, Color.lerp(col, Colors.black, .35)!], stops: const [0, .5, 1])
-              .createShader(Rect.fromCircle(center: p, radius: br)),
-      );
-      canvas.drawCircle(p, br * .45, Paint()..color = Colors.white);
-    }
-    // le cerclage et la sortie en bas
-    canvas.drawCircle(c, r, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 8
-      ..color = const Color(0xFFFFD23F));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromCenter(center: c + Offset(0, r), width: br * 3.2, height: br * 1.4), Radius.circular(br * .5)),
-      Paint()..color = const Color(0xFFFFD23F),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _DrumPainter old) => old.t != t || old.balls != balls;
 }
 
 /// Un carton : 3 lignes × 9 colonnes, cases vides de couleur (comme un carton papier),
@@ -350,55 +208,72 @@ class LotoTv extends StatelessWidget {
     final ev = live['event'] as Map?;
     final win = ph == 'win' && ev?['k'] == 'win';
 
+    final rolling = (live['rolling'] as num?)?.toInt();
+    final recent = [for (final n in (live['drawn'] as List? ?? const []).reversed.take(5)) (n as num).toInt()];
+    final nick = live.s('nick');
+
     final content = Padding(
-      padding: const EdgeInsets.fromLTRB(70, 44, 70, 40),
+      padding: const EdgeInsets.fromLTRB(56, 34, 56, 30),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // La boule tirée
+        // Le boulier, la boule posée sur son présentoir, le prix en jeu
         SizedBox(
-          width: 560,
+          width: 720,
           child: Column(children: [
             Text('Boule ${drawn.length} / 90', style: Pb.t(34, weight: 600, color: Pb.muted)),
-            const SizedBox(height: 26),
-            // La boule qui sort du boulier, puis la dernière boule tirée
-            if (live['rolling'] is num)
-              LotoDrumBall(n: (live['rolling'] as num).toInt(), size: 400)
-            else if (last != null)
-              LotoBall(n: last, size: 400)
-            else
-              const SizedBox(width: 400, height: 400),
-            const SizedBox(height: 18),
+            LotoMachine(drawn: drawn, rolling: rolling, last: last, width: 720, height: 760),
             SizedBox(
-              height: 56,
-              child: Text(live.s('nick') == null ? '' : '« ${live.s('nick')} »', style: Pb.t(42, weight: 600, color: Pb.yellow)),
+              height: 60,
+              child: Text(rolling != null || nick == null || last == null ? '' : '$last : « $nick »', style: Pb.t(40, weight: 600, color: Pb.yellow)),
             ),
-            const SizedBox(height: 14),
             if (prize != null)
-              TvChip(text: paper ? 'On joue : ${prize['title']}' : 'On joue : ${prize['title']} (${prize['points']} pts)', bg: Pb.pink, size: 38),
-            const SizedBox(height: 22),
-            // Dernières boules
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (final n in (live['drawn'] as List? ?? const []).reversed.skip(1).take(5))
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: LotoBall(n: (n as num).toInt(), size: 82)),
-            ]),
+              TvChip(text: paper ? 'On joue : ${prize['title']}' : 'On joue : ${prize['title']} (${prize['points']} pts)', bg: Pb.pink, size: 36),
           ]),
         ),
-        const SizedBox(width: 60),
+        const SizedBox(width: 40),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            // Le tableau des 90 numéros
-            for (var r = 0; r < 9; r++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(children: [
-                  for (var c = 0; c < 10; c++) ...[
-                    if (c > 0) const SizedBox(width: 8),
-                    Expanded(child: _boardCell(r * 10 + c + 1, drawn.contains(r * 10 + c + 1), r * 10 + c + 1 == last)),
-                  ],
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // Le tableau des 90 numéros, en ampoules
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A1608), Color(0xFF170C05)]),
+                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: const Color(0xFF9B6A16), width: 4),
+                    boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, 12))],
+                  ),
+                  child: Column(children: [
+                    for (var r = 0; r < 9; r++)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: r < 8 ? 9 : 0),
+                        child: Row(children: [
+                          for (var c = 0; c < 10; c++) ...[
+                            if (c > 0) const SizedBox(width: 9),
+                            Expanded(child: AspectRatio(aspectRatio: 1, child: _boardCell(r * 10 + c + 1, drawn.contains(r * 10 + c + 1), r * 10 + c + 1 == last))),
+                          ],
+                        ]),
+                      ),
+                  ]),
+                ),
+              ),
+              const SizedBox(width: 16),
+              // Les dernières boules, la plus récente en haut
+              Container(
+                width: 124,
+                padding: const EdgeInsets.fromLTRB(8, 16, 8, 18),
+                decoration: BoxDecoration(color: Pb.bg2.withValues(alpha: .8), borderRadius: BorderRadius.circular(24), border: Border.all(color: Pb.cardHi, width: 2)),
+                child: Column(children: [
+                  Text('Dernières', style: Pb.t(22, weight: 600, color: Pb.muted)),
+                  const SizedBox(height: 14),
+                  for (var i = 0; i < recent.length; i++)
+                    Padding(padding: const EdgeInsets.only(bottom: 14), child: LotoBall(n: recent[i], size: i == 0 ? 96 : 70)),
                 ]),
               ),
-            const SizedBox(height: 14),
+            ]),
+            const SizedBox(height: 16),
             if (ph == 'draw' && live['paused'] != true) TimeBar(endsIn: live.endsIn, duration: live.duration, height: 10),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             // Qui s'approche, et les gagnants
             Wrap(spacing: 18, runSpacing: 12, children: [
               for (final w in winners) ...[
@@ -418,9 +293,17 @@ class LotoTv extends StatelessWidget {
         ),
       ]),
     );
-    if (live['paused'] == true) {
-      return Stack(children: [
-        Opacity(opacity: .3, child: content),
+
+    // Toujours le même arbre autour du tableau, pour que le boulier garde ses boules
+    // (pause, vérification et gain ne font que l'assombrir et poser un panneau par-dessus)
+    final paused = live['paused'] == true;
+    final check = !paused && ph == 'check';
+    final dim = paused ? .3 : check ? .2 : win ? .25 : 1.0;
+    final reveal = !paused && ph == 'draw' && rolling == null && last != null;
+    return Stack(children: [
+      Positioned.fill(child: Opacity(opacity: dim, child: content)),
+      if (reveal) Positioned.fill(child: _Reveal(key: ValueKey('reveal-$last-${drawn.length}'), n: last, nick: nick)),
+      if (paused)
         Center(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 80, vertical: 40),
@@ -432,60 +315,56 @@ class LotoTv extends StatelessWidget {
             ]),
           ),
         ),
-      ]);
-    }
-    // Cartons papier : quelqu'un a crié, on vérifie avec les numéros sortis
-    if (ph == 'check') {
-      final sorted = drawn.toList()..sort();
-      return Stack(children: [
-        Opacity(opacity: .2, child: content),
-        Center(
-          child: Container(
-            width: 1600,
-            padding: const EdgeInsets.fromLTRB(50, 36, 50, 40),
-            decoration: BoxDecoration(color: Pb.bg2, borderRadius: BorderRadius.circular(40), border: Border.all(color: Pb.yellow, width: 6)),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('📢 ${prize == null ? '' : '« ${prize['title']} ! »'}  On vérifie…', style: Pb.t(70, weight: 700, color: Pb.yellow)),
-              const SizedBox(height: 10),
-              Text('Les ${sorted.length} numéros sortis :', style: Pb.t(34, color: Pb.muted)),
-              const SizedBox(height: 24),
-              Wrap(alignment: WrapAlignment.center, spacing: 14, runSpacing: 14, children: [
-                for (final n in sorted)
-                  Container(
-                    width: sorted.length > 50 ? 84 : 104,
-                    height: sorted.length > 50 ? 64 : 78,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: lotoBallColor(n), borderRadius: BorderRadius.circular(16), border: n == last ? Border.all(color: Colors.white, width: 4) : null),
-                    child: Text('$n', style: Pb.t(sorted.length > 50 ? 34 : 42, weight: 700, color: Colors.white)),
-                  ),
-              ]),
-            ]),
-          ),
-        ),
-      ]);
-    }
-    if (!win) return content;
-    final pids = [for (final p in (ev!['pids'] as List? ?? const [])) p as String];
-    final names = [for (final n in (ev['names'] as List? ?? const [])) n as String];
-    return Stack(children: [
-      Opacity(opacity: .25, child: content),
-      Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_prizeShout(ev['prize'] as String?), style: Pb.t(150, weight: 700, color: Pb.yellow)),
-          const SizedBox(height: 24),
-          Wrap(spacing: 40, children: [
-            for (final pid in pids)
-              if (room.player(pid) case final p?)
-                Column(mainAxisSize: MainAxisSize.min, children: [
-                  PbAvatar(size: 190, emoji: p.emoji, color: p.color, photoPath: p.photo),
-                  const SizedBox(height: 12),
-                  Text(p.name, style: Pb.t(60, weight: 700)),
-                ]),
-            for (final n in names) Text(n, style: Pb.t(110, weight: 700)),
-          ]),
+      // Cartons papier : quelqu'un a crié, on vérifie avec les numéros sortis
+      if (check) Center(child: _checkPanel(drawn, last, prize)),
+      if (win && !paused) ...[
+        Center(child: _winPanel(ev!)),
+        const Positioned.fill(child: IgnorePointer(child: Fireworks())),
+      ],
+    ]);
+  }
+
+  Widget _checkPanel(Set<int> drawn, int? last, Map? prize) {
+    final sorted = drawn.toList()..sort();
+    return Container(
+      width: 1600,
+      padding: const EdgeInsets.fromLTRB(50, 36, 50, 40),
+      decoration: BoxDecoration(color: Pb.bg2, borderRadius: BorderRadius.circular(40), border: Border.all(color: Pb.yellow, width: 6)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('📢 ${prize == null ? '' : '« ${prize['title']} ! »'}  On vérifie…', style: Pb.t(70, weight: 700, color: Pb.yellow)),
+        const SizedBox(height: 10),
+        Text('Les ${sorted.length} numéros sortis :', style: Pb.t(34, color: Pb.muted)),
+        const SizedBox(height: 24),
+        Wrap(alignment: WrapAlignment.center, spacing: 14, runSpacing: 14, children: [
+          for (final n in sorted)
+            Container(
+              width: sorted.length > 50 ? 84 : 104,
+              height: sorted.length > 50 ? 64 : 78,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: lotoBallColor(n), borderRadius: BorderRadius.circular(16), border: n == last ? Border.all(color: Colors.white, width: 4) : null),
+              child: Text('$n', style: Pb.t(sorted.length > 50 ? 34 : 42, weight: 700, color: Colors.white)),
+            ),
         ]),
-      ),
-      const Positioned.fill(child: Fireworks()),
+      ]),
+    );
+  }
+
+  Widget _winPanel(Map ev) {
+    final pids = [for (final p in (ev['pids'] as List? ?? const [])) p as String];
+    final names = [for (final n in (ev['names'] as List? ?? const [])) n as String];
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(_prizeShout(ev['prize'] as String?), style: Pb.t(150, weight: 700, color: Pb.yellow)),
+      const SizedBox(height: 24),
+      Wrap(spacing: 40, children: [
+        for (final pid in pids)
+          if (room.player(pid) case final p?)
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              PbAvatar(size: 190, emoji: p.emoji, color: p.color, photoPath: p.photo),
+              const SizedBox(height: 12),
+              Text(p.name, style: Pb.t(60, weight: 700)),
+            ]),
+        for (final n in names) Text(n, style: Pb.t(110, weight: 700)),
+      ]),
     ]);
   }
 
@@ -580,15 +459,19 @@ class LotoTv extends StatelessWidget {
 
   Widget _boardCell(int n, bool on, bool last) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      height: 70,
+      duration: const Duration(milliseconds: 400),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: on ? lotoBallColor(n) : Pb.card.withValues(alpha: .55),
-        borderRadius: BorderRadius.circular(16),
-        border: last ? Border.all(color: Colors.white, width: 5) : null,
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          center: const Alignment(-.2, -.3),
+          colors: on ? const [Color(0xFFFFFBE0), Color(0xFFFFD25C), Color(0xFFC98A12)] : const [Color(0xFF2E2116), Color(0xFF1E140B), Color(0xFF140C06)],
+          stops: const [0, .45, 1],
+        ),
+        border: last ? Border.all(color: Colors.white, width: 4) : null,
+        boxShadow: on ? [BoxShadow(color: const Color(0xFFFFC94B).withValues(alpha: last ? .9 : .5), blurRadius: last ? 26 : 12, spreadRadius: last ? 4 : 0)] : null,
       ),
-      child: Text('$n', style: Pb.t(32, weight: 700, color: on ? Colors.white : Pb.muted.withValues(alpha: .5))),
+      child: Text('$n', style: Pb.t(30, weight: 700, color: on ? const Color(0xFF2A1500) : const Color(0xFF7A6448))),
     );
   }
 
@@ -975,6 +858,66 @@ class _LotoPlayState extends State<LotoPlay> {
           _g({'t': 'loto_claim'});
         },
         child: Text(_prizeShout(prizeId), style: Pb.t(28, weight: 700, color: Pb.bg)),
+      ),
+    );
+  }
+}
+
+/// La boule qui vient d'être dévoilée : elle part du présentoir du boulier, grossit au milieu
+/// de l'écran avec son surnom, puis s'efface (avant la boule suivante, même en vitesse rapide)
+class _Reveal extends StatefulWidget {
+  const _Reveal({super.key, required this.n, this.nick});
+  final int n;
+  final String? nick;
+
+  @override
+  State<_Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2300))..forward();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) {
+          final t = _c.value;
+          if (t >= 1) return const SizedBox.shrink();
+          final pop = Curves.easeOutBack.transform((t / .25).clamp(0.0, 1.0));
+          final fade = t < .8 ? 1.0 : 1 - (t - .8) / .2;
+          // Le présentoir est en bas à droite du boulier : la boule part de là
+          const from = Offset(-330, 250);
+          return Stack(children: [
+            Positioned.fill(child: ColoredBox(color: Colors.black.withValues(alpha: .55 * fade * (t / .15).clamp(0.0, 1.0)))),
+            Center(
+              child: Opacity(
+                opacity: fade,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Transform.translate(
+                    offset: from * (1 - pop),
+                    child: Transform.scale(scale: .12 + .88 * pop, child: LotoBall(n: widget.n, size: 400)),
+                  ),
+                  const SizedBox(height: 30),
+                  SizedBox(
+                    height: 80,
+                    child: Opacity(
+                      opacity: ((t - .2) / .15).clamp(0.0, 1.0),
+                      child: Text(widget.nick == null ? '' : '« ${widget.nick} »', style: Pb.t(64, weight: 700, color: Pb.yellow)),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ]);
+        },
       ),
     );
   }

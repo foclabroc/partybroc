@@ -50,7 +50,15 @@ export const PRIZES = [
   { id: 'plein', title: 'Carton plein', lines: 3, points: 1000 },
 ];
 // Quelques surnoms du loto, lus par l'animateur et écrits sous la boule
-export const NICKNAMES = { 1: 'le petit', 22: 'les deux canards', 33: 'l’âge du Christ', 90: 'le grand-père' };
+export const NICKNAMES = {
+  1: 'le petit', 2: 'le petit canard', 3: 'jamais deux sans trois', 4: 'les quatre saisons', 5: 'les doigts de la main',
+  7: 'les sept nains', 8: 'le bonhomme de neige', 9: 'neuf comme un sou neuf', 10: 'dix de der', 11: 'les jambes de Dalida',
+  12: 'la douzaine', 13: 'le porte-bonheur', 14: 'le feu d’artifice', 15: 'le quinze de France', 18: 'l’appel du 18 juin',
+  20: 'vingt sur vingt', 21: 'le blackjack', 22: 'les deux canards', 24: 'les heures de la journée', 25: 'Noël',
+  31: 'le réveillon', 33: 'l’âge du Christ', 36: 'les trente-six chandelles', 40: 'la quarantaine', 44: 'les chaises de grand-mère',
+  50: 'la moitié de cent', 59: 'le Nord', 62: 'le Pas-de-Calais', 66: 'la route 66', 75: 'Paris', 77: 'les deux drapeaux',
+  80: 'le tour du monde', 88: 'les deux bonshommes de neige', 89: 'la Révolution', 90: 'le grand-père',
+};
 
 // ------------------------------------------------------------------ série de cartons
 

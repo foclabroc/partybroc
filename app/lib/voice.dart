@@ -239,8 +239,14 @@ class VoiceDirector {
         if (phase == 'choose') return 'Choisissez vos cartons sur votre téléphone !';
         if (phase == 'check') return 'On vérifie !';
         if (phase == 'draw' && live['last'] is num) {
+          // « Le 22 ! 2 et 2. Les deux canards. »
+          final n = (live['last'] as num).toInt();
           final nick = s('nick');
-          return nick.isEmpty ? 'Le ${live['last']}' : 'Le ${live['last']}, $nick';
+          return [
+            'Le $n !',
+            if (n >= 10 && n % 10 != 0) '${n ~/ 10} et ${n % 10}.',
+            if (nick.isNotEmpty) '${nick[0].toUpperCase()}${nick.substring(1)}.',
+          ].join(' ');
         }
         if (phase == 'win') {
           final e = live['event'];
