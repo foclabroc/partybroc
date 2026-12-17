@@ -1,3 +1,4 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,7 @@ class Voice {
   static final instance = Voice._();
 
   final _tts = FlutterTts();
+  final _clip = AudioPlayer(); // annonces enregistrées (boules du Loto)
   bool muted = false;
   bool _ready = false;
 
@@ -29,7 +31,25 @@ class Voice {
       _tts.setCompletionHandler(() => Music.instance.duck(false));
       _tts.setCancelHandler(() => Music.instance.duck(false));
       _tts.setErrorHandler((_) => Music.instance.duck(false));
+      await pbMixAudio(_clip); // ne coupe pas la musique (focus audio Android)
+      await _clip.setReleaseMode(ReleaseMode.stop);
+      _clip.onPlayerComplete.listen((_) => Music.instance.duck(false));
     } catch (_) {}
+  }
+
+  /// Joue une annonce enregistrée (`assets/voix/<name>.ogg`) ; si elle ne se lance pas,
+  /// la synthèse vocale lit [fallback] à la place
+  Future<void> play(String name, {String? fallback}) async {
+    if (muted || !_ready) return;
+    try {
+      await _tts.stop();
+      await _clip.stop();
+      Music.instance.duck(true);
+      await _clip.play(AssetSource('voix/$name.ogg'), volume: 1);
+    } catch (_) {
+      Music.instance.duck(false);
+      if (fallback != null) await say(fallback);
+    }
   }
 
   /// Lit un texte (coupe le précédent)
@@ -38,6 +58,7 @@ class Voice {
     final t = clean(text);
     if (t.isEmpty) return;
     try {
+      await _clip.stop();
       await _tts.stop();
       await _tts.speak(t);
     } catch (_) {}
@@ -45,6 +66,7 @@ class Voice {
 
   Future<void> stop() async {
     try {
+      await _clip.stop();
       await _tts.stop();
     } catch (_) {}
     Music.instance.duck(false);
@@ -127,7 +149,13 @@ class VoiceDirector {
     if (key == _key) return;
     _key = key;
     final text = _line(room, live, id, phase, name);
-    if (text != null && text.isNotEmpty) v.say(text);
+    if (text == null || text.isEmpty) return;
+    // Loto : la boule est annoncée par une voix enregistrée (tools/voix_loto.py)
+    if (id == 'loto' && phase == 'draw' && live['last'] is num) {
+      v.play('loto_${(live['last'] as num).toInt()}', fallback: text);
+    } else {
+      v.say(text);
+    }
   }
 
   String? _line(Map<String, dynamic> room, Map<String, dynamic> live, String id, String phase, String Function(Object?) name) {
