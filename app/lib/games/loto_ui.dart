@@ -235,27 +235,7 @@ class LotoTv extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               // Le tableau des 90 numéros, en ampoules
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A1608), Color(0xFF170C05)]),
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: const Color(0xFF9B6A16), width: 4),
-                    boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, 12))],
-                  ),
-                  child: Column(children: [
-                    for (var r = 0; r < 9; r++)
-                      Padding(
-                        padding: EdgeInsets.only(bottom: r < 8 ? 9 : 0),
-                        child: Row(children: [
-                          for (var c = 0; c < 10; c++) ...[
-                            if (c > 0) const SizedBox(width: 9),
-                            Expanded(child: AspectRatio(aspectRatio: 1, child: _boardCell(r * 10 + c + 1, drawn.contains(r * 10 + c + 1), r * 10 + c + 1 == last))),
-                          ],
-                        ]),
-                      ),
-                  ]),
-                ),
+                child: _board(drawn, last),
               ),
               const SizedBox(width: 16),
               // Les dernières boules, la plus récente en haut
@@ -298,29 +278,47 @@ class LotoTv extends StatelessWidget {
     // (pause, vérification et gain ne font que l'assombrir et poser un panneau par-dessus)
     final paused = live['paused'] == true;
     final check = !paused && ph == 'check';
-    final dim = paused ? .3 : check ? .2 : win ? .25 : 1.0;
+    final dim = paused ? .12 : check ? .2 : win ? .25 : 1.0;
     final reveal = !paused && ph == 'draw' && rolling == null && last != null;
     return Stack(children: [
       Positioned.fill(child: Opacity(opacity: dim, child: content)),
       if (reveal) Positioned.fill(child: _Reveal(key: ValueKey('reveal-$last-${drawn.length}'), n: last, nick: nick)),
-      if (paused)
-        Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 80, vertical: 40),
-            decoration: BoxDecoration(color: Pb.bg2, borderRadius: BorderRadius.circular(40), border: Border.all(color: Pb.yellow, width: 6)),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.pause_circle_filled_rounded, size: 160, color: Pb.yellow),
-              Text('Pause', style: Pb.t(110, weight: 700)),
-              Text('L’hôte reprendra la partie', style: Pb.t(36, color: Pb.muted)),
-            ]),
-          ),
-        ),
+      // Pause : le tableau en grand, pour vérifier un carton
+      if (paused) ...[
+        Positioned.fill(child: ColoredBox(color: Pb.bg.withValues(alpha: .85))),
+        Center(child: _pausePanel(drawn, last)),
+      ],
       // Cartons papier : quelqu'un a crié, on vérifie avec les numéros sortis
       if (check) Center(child: _checkPanel(drawn, last, prize)),
       if (win && !paused) ...[
         Center(child: _winPanel(ev!)),
         const Positioned.fill(child: IgnorePointer(child: Fireworks())),
       ],
+    ]);
+  }
+
+  Widget _pausePanel(Set<int> drawn, int? last) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(
+        width: 400,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.pause_circle_filled_rounded, size: 130, color: Pb.yellow),
+          Text('Pause', style: Pb.t(96, weight: 700)),
+          Text('On vérifie !', style: Pb.t(40, weight: 600, color: Pb.yellow)),
+          const SizedBox(height: 40),
+          if (last != null) ...[
+            Text('Dernière boule', style: Pb.t(30, color: Pb.muted)),
+            const SizedBox(height: 14),
+            LotoBall(n: last, size: 190),
+            const SizedBox(height: 30),
+          ],
+          Text('${drawn.length} boule${drawn.length > 1 ? 's' : ''} sortie${drawn.length > 1 ? 's' : ''}', style: Pb.t(40, weight: 700)),
+          const SizedBox(height: 8),
+          Text('L’hôte reprendra la partie', style: Pb.t(28, color: Pb.muted)),
+        ]),
+      ),
+      const SizedBox(width: 40),
+      SizedBox(width: 1120, child: _board(drawn, last, gap: 12, font: 42, pad: 26)),
     ]);
   }
 
@@ -457,7 +455,32 @@ class LotoTv extends StatelessWidget {
     );
   }
 
-  Widget _boardCell(int n, bool on, bool last) {
+  // Le tableau des 90 numéros, en ampoules
+  Widget _board(Set<int> drawn, int? last, {double gap = 9, double font = 30, double pad = 20}) {
+    return Container(
+      padding: EdgeInsets.all(pad),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A1608), Color(0xFF170C05)]),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: const Color(0xFF9B6A16), width: 4),
+        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, 12))],
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var r = 0; r < 9; r++)
+          Padding(
+            padding: EdgeInsets.only(bottom: r < 8 ? gap : 0),
+            child: Row(children: [
+              for (var c = 0; c < 10; c++) ...[
+                if (c > 0) SizedBox(width: gap),
+                Expanded(child: AspectRatio(aspectRatio: 1, child: _boardCell(r * 10 + c + 1, drawn.contains(r * 10 + c + 1), r * 10 + c + 1 == last, font))),
+              ],
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  Widget _boardCell(int n, bool on, bool last, double font) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 400),
       alignment: Alignment.center,
@@ -471,7 +494,7 @@ class LotoTv extends StatelessWidget {
         border: last ? Border.all(color: Colors.white, width: 4) : null,
         boxShadow: on ? [BoxShadow(color: const Color(0xFFFFC94B).withValues(alpha: last ? .9 : .5), blurRadius: last ? 26 : 12, spreadRadius: last ? 4 : 0)] : null,
       ),
-      child: Text('$n', style: Pb.t(30, weight: 700, color: on ? const Color(0xFF2A1500) : const Color(0xFF7A6448))),
+      child: Text('$n', style: Pb.t(font, weight: 700, color: on ? const Color(0xFF2A1500) : const Color(0xFF7A6448))),
     );
   }
 
