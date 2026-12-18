@@ -5,10 +5,10 @@
     python3 tools/boulier3d/render.py
 
 Sorties dans app/assets/loto/ :
-  (720 × 752, H.264 Baseline)
-  boulier_repos.mp4   boucle de 8 s, boules au repos (la fin se fond dans le début : pas de saut)
-  boulier_tirage.mp4  4 s : mélange 1,1 s (la soufflerie s'emballe), une boule disparaît, les autres retombent ;
-                      la 1re image est exactement celle du début de la boucle de repos
+  boulier.mp4   720 × 752, H.264 Baseline, une seule vidéo (un seul décodeur sur beaucoup de TV) :
+                0 → 8 s : boucle de repos (la fin se fond dans le début : pas de saut) ;
+                8 → 12 s : tirage, mélange 1,1 s, une boule disparaît, les autres retombent ;
+                images clés à 0 et 8 s ; l'image de 8 s est exactement celle de 0 s
   boulier.json        positions à l'écran (fractions de la vidéo) pour que l'appli dessine la boule tirée :
                       départ dans la sphère, tube jusqu'au présentoir, rayon de la boule
 
@@ -52,6 +52,7 @@ def encode(frames_dir, dst):
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-framerate', str(FPS), '-i', str(frames_dir / '%04d.png'),
                     '-vf', f'crop=720:{VH}:0:{CROP}',
                     '-c:v', 'libx264', '-profile:v', 'baseline', '-level', '3.1', '-pix_fmt', 'yuv420p',
+                    '-g', '15', '-force_key_frames', f'0,{IDLE_S - 1}',
                     '-preset', 'veryfast', '-crf', '21', '-movflags', '+faststart', '-an', str(dst)], check=True)
 
 
@@ -92,7 +93,9 @@ def main():
                 idle.append(shot())
                 if i % 30 == 0:
                     print(f'repos {i}/{IDLE_S * FPS}', flush=True)
-            loop_dir = tmp / 'repos'
+            # Une seule vidéo (beaucoup de TV n'ont qu'un décodeur matériel : deux vidéos à la fois
+            # faisaient planter MediaCodec) : la boucle de repos de 0 à 8 s, puis le tirage de 8 à 12 s
+            loop_dir = tmp / 'boulier'
             loop_dir.mkdir()
             n = (IDLE_S - 1) * FPS
             for i in range(n):
@@ -102,34 +105,34 @@ def main():
                     w = t - (IDLE_S - 1)
                     img = Image.fromarray((np.asarray(img, np.float32) * (1 - w) + np.asarray(idle[FPS + i - n], np.float32) * w).round().astype(np.uint8))
                 img.save(loop_dir / f'{i:04d}.png')
-            encode(loop_dir, OUT / 'boulier_repos.mp4')
 
             # Tirage : part de l'image 0 de la boucle (= 1 s après la fin de SETTLE_S)
             pg.evaluate('init()')
             pg.evaluate(f'(() => {{ for (let i = 0; i < {(SETTLE_S + 1) * FPS}; i++) frame(false); }})()')
-            draw_dir = tmp / 'tirage'
-            draw_dir.mkdir()
+            draw_dir = loop_dir
             start = None
             for i in range(round(DRAW_S * FPS)):
                 if i == 1:
                     pg.evaluate(f'mix({MIX_S})')
                 if i == round(MIX_S * FPS) + 1:
                     start = pg.evaluate('grab()')['start']
-                shot().save(draw_dir / f'{i:04d}.png')
+                shot().save(draw_dir / f'{n + i:04d}.png')
                 if i % 30 == 0:
                     print(f'tirage {i}/{round(DRAW_S * FPS)}', flush=True)
-            encode(draw_dir, OUT / 'boulier_tirage.mp4')
+            encode(loop_dir, OUT / 'boulier.mp4')
 
             geo = pg.evaluate('geometry()')
             geo['start'] = start
             geo['h'] = VH
+            geo['loopEnd'] = IDLE_S - 1
+            geo['drawEnd'] = IDLE_S - 1 + DRAW_S
             geo['tube'] = [fix(p) for p in geo['tube']]
             for k in ('tray', 'start'):
                 geo[k] = fix(geo[k])
             (OUT / 'boulier.json').write_text(json.dumps(geo, ensure_ascii=False))
             b.close()
         srv.shutdown()
-    for f in ('boulier_repos.mp4', 'boulier_tirage.mp4', 'boulier.json'):
+    for f in ('boulier.mp4', 'boulier.json'):
         print(f, (OUT / f).stat().st_size // 1024, 'Ko')
 
 

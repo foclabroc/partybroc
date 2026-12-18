@@ -10,10 +10,12 @@ import '../theme.dart';
 import 'loto_machine.dart';
 import 'loto_ui.dart' show lotoBallColor;
 
-/// Le boulier du Loto sur la TV, en vraie 3D calculée à l'avance (tools/boulier3d) :
-/// - `assets/loto/boulier_repos.mp4` en boucle (boules au repos) ;
-/// - `assets/loto/boulier_tirage.mp4` au début de chaque tirage (`rolling`), en fondu par-dessus :
-///   mélange 1,1 s, une boule disparaît, les autres retombent (4 s) ;
+/// Le boulier du Loto sur la TV, en vraie 3D calculée à l'avance (tools/boulier3d), une seule
+/// vidéo `assets/loto/boulier.mp4` (beaucoup de TV n'ont qu'un décodeur matériel : deux vidéos
+/// à la fois faisaient planter MediaCodec) :
+/// - de 0 à 8 s, la boucle de repos, rejouée en revenant à 0 ;
+/// - de 8 à 12 s, le tirage (`rolling`) : mélange 1,1 s, une boule disparaît, les autres
+///   retombent ; l'image de 8 s est celle de 0 s, donc on passe de l'un à l'autre sans saut ;
 /// - la boule tirée, avec son numéro, est dessinée par-dessus la vidéo : elle descend au trou,
 ///   suit le tube et reste sur le présentoir (positions dans `assets/loto/boulier.json`).
 /// La puce vidéo de la TV fait le travail : fluide même sur une petite Android TV.
@@ -32,16 +34,17 @@ class LotoMachine extends StatefulWidget {
 const _mixS = 1.133; // la boule disparaît de la vidéo (image 34)
 const _downS = .4; // elle descend jusqu'au trou
 const _tubeS = .85; // puis roule dans le tube
-const _drawLen = 4.0; // durée de la vidéo du tirage
-const _fadeOut = .45;
+const _drawLen = 4.0; // durée du tirage dans la vidéo
 
 class _Geo {
   _Geo(Map j)
-      : start = _pt(j['start']),
+      : loopEnd = Duration(milliseconds: (((j['loopEnd'] as num?) ?? 8) * 1000).round()),
+        start = _pt(j['start']),
         tube = [for (final p in j['tube'] as List) _pt(p)],
         tray = _pt(j['tray']),
         ballR = (j['ballR'] as num).toDouble(),
         holeR = (j['holeR'] as num).toDouble();
+  final Duration loopEnd;
   final Offset start, tray;
   final List<Offset> tube;
   final double ballR, holeR;
@@ -65,9 +68,10 @@ class _Geo {
 }
 
 class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStateMixin {
-  VideoPlayerController? _idle, _draw;
+  VideoPlayerController? _v;
   _Geo? _geo;
-  bool _ready = false, _failed = false, _drawOn = false;
+  bool _ready = false, _failed = false;
+  bool _drawing = false; // la partie « tirage » de la vidéo est en train de passer
   String? _error; // pourquoi les vidéos ne se lancent pas (affiché en petit sous le boulier 2D)
   late final Ticker _ticker;
   final _tick = ValueNotifier<int>(0);
@@ -84,33 +88,28 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
   }
 
   Future<void> _load({bool retry = true}) async {
-    VideoPlayerController? idle, draw;
+    VideoPlayerController? v;
     try {
       final geo = _Geo(jsonDecode(await rootBundle.loadString('assets/loto/boulier.json')) as Map);
-      final opts = VideoPlayerOptions(mixWithOthers: true); // ne coupe pas la musique
-      idle = VideoPlayerController.asset('assets/loto/boulier_repos.mp4', videoPlayerOptions: opts);
-      draw = VideoPlayerController.asset('assets/loto/boulier_tirage.mp4', videoPlayerOptions: opts);
-      await Future.wait([idle.initialize(), draw.initialize()]).timeout(const Duration(seconds: 25));
-      await idle.setVolume(0);
-      await draw.setVolume(0);
-      await idle.setLooping(true);
-      await idle.play();
+      v = VideoPlayerController.asset('assets/loto/boulier.mp4', videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+      await v.initialize().timeout(const Duration(seconds: 25));
+      await v.setVolume(0);
+      await v.setLooping(false);
+      await v.play();
       if (!mounted) {
-        idle.dispose();
-        draw.dispose();
+        v.dispose();
         return;
       }
+      v.addListener(_watch);
       setState(() {
-        _idle = idle;
-        _draw = draw;
+        _v = v;
         _geo = geo;
         _ready = true;
       });
       if (widget.rolling case final r?) _start(r);
     } catch (e) {
-      idle?.dispose();
-      draw?.dispose();
-      debugPrint('Boulier 3D : vidéos indisponibles ($e)');
+      v?.dispose();
+      debugPrint('Boulier 3D : vidéo indisponible ($e)');
       if (!mounted) return;
       // Un second essai (la TV est parfois occupée au lancement du jeu), sinon boulier 2D
       if (retry) {
@@ -122,6 +121,29 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
         _failed = true;
         _error = '$e';
       });
+    }
+  }
+
+  // La boucle de repos revient à 0 à 8 s ; après un tirage, retour à la boucle. Si la vidéo
+  // plante en cours de route, boulier 2D.
+  void _watch() {
+    final v = _v;
+    final g = _geo;
+    if (v == null || g == null) return;
+    final val = v.value;
+    if (val.hasError) {
+      v.removeListener(_watch);
+      setState(() {
+        _failed = true;
+        _error = val.errorDescription ?? 'erreur de lecture';
+      });
+      return;
+    }
+    final drawDone = _drawing && _clock.elapsedMicroseconds / 1e6 >= _drawLen;
+    if (drawDone) _drawing = false;
+    if (drawDone || (!_drawing && (val.position >= g.loopEnd || val.isCompleted))) {
+      v.seekTo(Duration.zero);
+      if (!val.isPlaying) v.play();
     }
   }
 
@@ -145,9 +167,9 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
       ..reset()
       ..start();
     if (!_ready) return;
-    final d = _draw!;
-    d.seekTo(Duration.zero).then((_) => d.play());
-    setState(() => _drawOn = true);
+    _drawing = true;
+    final v = _v!;
+    v.seekTo(_geo!.loopEnd).then((_) => v.play());
     if (!_ticker.isActive) _ticker.start();
   }
 
@@ -157,11 +179,7 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
       _shown = _out;
       _out = null;
     }
-    if (_drawOn && t >= _drawLen - _fadeOut) setState(() => _drawOn = false);
-    if (!_drawOn && _out == null && t >= _drawLen) {
-      _draw?.pause();
-      _ticker.stop();
-    }
+    if (_out == null && t >= _drawLen) _ticker.stop();
     _tick.value++;
   }
 
@@ -169,8 +187,8 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
   void dispose() {
     _ticker.dispose();
     _tick.dispose();
-    _idle?.dispose();
-    _draw?.dispose();
+    _v?.removeListener(_watch);
+    _v?.dispose();
     super.dispose();
   }
 
@@ -186,14 +204,7 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
         Positioned(left: 8, right: 8, bottom: 4, child: Text('Boulier 3D indisponible : $err', style: Pb.t(14, color: Pb.muted.withValues(alpha: .6)))),
       ]);
     }
-    final video = Stack(fit: StackFit.expand, children: [
-      VideoPlayer(_idle!),
-      AnimatedOpacity(
-        opacity: _drawOn ? 1 : 0,
-        duration: Duration(milliseconds: _drawOn ? 200 : (_fadeOut * 1000).round()),
-        child: VideoPlayer(_draw!),
-      ),
-    ]);
+    final video = VideoPlayer(_v!);
     // La vidéo dans une vitrine aux coins arrondis (son fond est uni : le cadre l'intègre à l'écran)
     return SizedBox(
       width: w.width,
