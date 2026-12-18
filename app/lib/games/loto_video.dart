@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -91,7 +92,14 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
     VideoPlayerController? v;
     try {
       final geo = _Geo(jsonDecode(await rootBundle.loadString('assets/loto/boulier.json')) as Map);
-      v = VideoPlayerController.asset('assets/loto/boulier.mp4', videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+      // Sur Android : vraie SurfaceView (vue native). Le décodeur Realtek de la TV de l'utilisateur
+      // n'a que 6 tampons de sortie et refuse d'en donner 17 à une texture Flutter
+      // (« Failed to allocate buffers », MediaCodecVideoRenderer error).
+      v = VideoPlayerController.asset(
+        'assets/loto/boulier.mp4',
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+        viewType: !kIsWeb && defaultTargetPlatform == TargetPlatform.android ? VideoViewType.platformView : VideoViewType.textureView,
+      );
       await v.initialize().timeout(const Duration(seconds: 25));
       await v.setVolume(0);
       await v.setLooping(false);
