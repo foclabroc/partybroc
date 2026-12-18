@@ -7,7 +7,7 @@ import 'package:flutter/scheduler.dart';
 import '../theme.dart';
 import 'loto_ui.dart' show lotoBallColor;
 
-/// Le boulier du Loto sur la TV, en faux 3D : une sphère de verre cerclée de laiton, les
+/// Boulier 2D (repli si les vidéos 3D ne se lancent pas) : le boulier du Loto en faux 3D : une sphère de verre cerclée de laiton, les
 /// boules qui roulent au fond, la soufflerie qui les fait voler quand une boule est tirée,
 /// puis la boule qui descend par le tube et se pose sur le présentoir.
 ///
@@ -15,8 +15,8 @@ import 'loto_ui.dart' show lotoBallColor;
 /// image (atlas), puis affichées toutes ensemble en un seul `drawAtlas` par image ; le reste
 /// (verre, laiton, socle) n'est que quelques formes. Pas de `setState` à chaque image : le
 /// peintre se redessine sur un `ValueNotifier`.
-class LotoMachine extends StatefulWidget {
-  const LotoMachine({super.key, required this.drawn, required this.rolling, required this.last, this.width = 720, this.height = 760});
+class LotoMachine2D extends StatefulWidget {
+  const LotoMachine2D({super.key, required this.drawn, required this.rolling, required this.last, this.width = 720, this.height = 760});
 
   /// Boules déjà sorties (plus dans la sphère)
   final Set<int> drawn;
@@ -29,7 +29,7 @@ class LotoMachine extends StatefulWidget {
   final double width, height;
 
   @override
-  State<LotoMachine> createState() => _LotoMachineState();
+  State<LotoMachine2D> createState() => _LotoMachineState();
 }
 
 // Une boule dans la sphère : position et vitesse en rayons de sphère (centre = 0)
@@ -46,7 +46,7 @@ const _mixS = 1.1; // durée du mélange avant que la boule tombe
 const _downS = .4; // la boule descend jusqu'au trou
 const _tubeS = .85; // la boule roule dans le tube
 
-class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStateMixin {
+class _LotoMachineState extends State<LotoMachine2D> with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
   final _rand = math.Random();
   final _tick = ValueNotifier<int>(0);
@@ -82,7 +82,7 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
   }
 
   @override
-  void didUpdateWidget(covariant LotoMachine old) {
+  void didUpdateWidget(covariant LotoMachine2D old) {
     super.didUpdateWidget(old);
     final w = widget;
     if (w.rolling case final r? when r != _out) _startRoll(r);

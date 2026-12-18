@@ -7,7 +7,7 @@ import '../widgets/avatar.dart';
 import '../widgets/countdown.dart';
 import '../widgets/fireworks.dart';
 import 'common_ui.dart';
-import 'loto_machine.dart';
+import 'loto_video.dart';
 
 const _green = Color(0xFF3DAA3D);
 const _red = Color(0xFFE53935);
