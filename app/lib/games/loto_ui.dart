@@ -252,7 +252,7 @@ class LotoTv extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 16),
-            if (ph == 'draw' && live['paused'] != true) TimeBar(endsIn: live.endsIn, duration: live.duration, height: 10),
+            if (ph == 'draw' && live['paused'] != true && live['autoDraw'] == true) TimeBar(endsIn: live.endsIn, duration: live.duration, height: 10),
             const SizedBox(height: 14),
             // Qui s'approche, et les gagnants
             Wrap(spacing: 18, runSpacing: 12, children: [
@@ -481,6 +481,8 @@ class LotoTv extends StatelessWidget {
   }
 
   Widget _boardCell(int n, bool on, bool last, double font) {
+    // Une couleur par dizaine (celle des boules) : sombre tant que le numéro n'est pas sorti
+    final col = lotoBallColor(n);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 400),
       alignment: Alignment.center,
@@ -488,15 +490,23 @@ class LotoTv extends StatelessWidget {
         shape: BoxShape.circle,
         gradient: RadialGradient(
           center: const Alignment(-.2, -.3),
-          colors: on ? const [Color(0xFFFFFBE0), Color(0xFFFFD25C), Color(0xFFC98A12)] : const [Color(0xFF2E2116), Color(0xFF1E140B), Color(0xFF140C06)],
-          stops: const [0, .45, 1],
+          colors: on
+              ? [Color.lerp(col, Colors.white, .55)!, col, Color.lerp(col, Colors.black, .4)!]
+              : [Color.lerp(col, Colors.black, .62)!, Color.lerp(col, Colors.black, .74)!, Color.lerp(col, Colors.black, .84)!],
+          stops: const [0, .5, 1],
         ),
         border: last ? Border.all(color: Colors.white, width: 4) : null,
-        boxShadow: on ? [BoxShadow(color: const Color(0xFFFFC94B).withValues(alpha: last ? .9 : .5), blurRadius: last ? 26 : 12, spreadRadius: last ? 4 : 0)] : null,
+        boxShadow: on ? [BoxShadow(color: col.withValues(alpha: last ? .95 : .55), blurRadius: last ? 26 : 12, spreadRadius: last ? 4 : 0)] : null,
       ),
-      child: Text('$n', style: Pb.t(font, weight: 700, color: on ? const Color(0xFF2A1500) : const Color(0xFF7A6448))),
+      child: Text(
+        '$n',
+        style: Pb.t(font, weight: 700, color: on ? Colors.white : Color.lerp(col, Colors.white, .15)!.withValues(alpha: .55)).copyWith(
+          shadows: on ? const [Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 2))] : null,
+        ),
+      ),
     );
   }
+
 
   Widget _chip(PlayerView p, String text, Color c) => Container(
         padding: const EdgeInsets.fromLTRB(8, 6, 20, 6),
@@ -609,6 +619,7 @@ class _LotoPlayState extends State<LotoPlay> {
           Text('Pause', textAlign: TextAlign.center, style: Pb.t(22, weight: 700, color: Pb.yellow)),
         ],
         const Spacer(),
+        if (widget.isHost && ph == 'draw' && live['paused'] != true) ...[_drawControls(), const SizedBox(height: 10)],
         if (!widget.isHost)
           Text('Marque tes numéros sur ton carton. Tu as gagné ? Crie-le, l’hôte vérifie !', textAlign: TextAlign.center, style: Pb.t(16, color: Pb.muted))
         else if (ph == 'check') ...[
@@ -643,7 +654,7 @@ class _LotoPlayState extends State<LotoPlay> {
           ),
         ] else if (ph == 'draw' && live['paused'] != true)
           SizedBox(
-            height: 72,
+            height: 60,
             child: FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Pb.yellow, foregroundColor: Pb.bg),
               onPressed: () {
@@ -810,7 +821,7 @@ class _LotoPlayState extends State<LotoPlay> {
               Text('Pause', style: Pb.t(18, weight: 700, color: Pb.bg)),
             ]),
           )
-        else if (live.phase == 'draw') ...[const SizedBox(height: 8), TimeBar(endsIn: live.endsIn, duration: live.duration, height: 5)],
+        else if (live.phase == 'draw' && live['autoDraw'] == true) ...[const SizedBox(height: 8), TimeBar(endsIn: live.endsIn, duration: live.duration, height: 5)],
         const SizedBox(height: 12),
         if (win)
           Container(
@@ -827,11 +838,78 @@ class _LotoPlayState extends State<LotoPlay> {
         const SizedBox(height: 10),
         if (!auto && prize != null) _claimButton(prize['id'] as String?),
         if (auto) Text('Marquage automatique', textAlign: TextAlign.center, style: Pb.t(15, color: Pb.muted)),
+        _drawControls(compact: true),
         _pauseButton(),
       ]),
     );
     if (!iWon) return page;
     return Stack(children: [page, const Positioned.fill(child: IgnorePointer(child: Fireworks(seconds: 4)))]);
+  }
+
+  // Hôte : « Tirer une boule » à la main, ou tirage automatique avec le temps entre deux boules
+  Widget _drawControls({bool compact = false}) {
+    final live = widget.live;
+    if (!widget.isHost || live.phase != 'draw' || live['paused'] == true) return const SizedBox.shrink();
+    final auto = live['autoDraw'] == true;
+    final waiting = live['waiting'] == true;
+    final secs = live.i('autoS');
+    final choices = [for (final c in (live['autoChoices'] as List? ?? const [4, 6, 9, 12, 15, 20])) (c as num).toInt()];
+    return Padding(
+      padding: EdgeInsets.only(top: compact ? 8 : 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          height: compact ? 52 : 68,
+          child: FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Pb.green, foregroundColor: Pb.bg, disabledBackgroundColor: Pb.card, disabledForegroundColor: Pb.muted),
+            onPressed: !auto && waiting
+                ? () {
+                    HapticFeedback.heavyImpact();
+                    _g({'t': 'loto_draw'});
+                  }
+                : null,
+            child: Text(
+              auto ? 'Tirage automatique toutes les $secs s' : waiting ? '🎱 Tirer une boule' : 'La boule sort…',
+              style: Pb.t(compact ? 19 : 23, weight: 700, color: !auto && waiting ? Pb.bg : Pb.muted),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(children: [
+          Text('Auto', style: Pb.t(17, weight: 700)),
+          Switch(
+            value: auto,
+            activeThumbColor: Pb.green,
+            onChanged: (v) {
+              HapticFeedback.selectionClick();
+              _g({'t': 'loto_auto', 'on': v, 's': secs});
+            },
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final c in choices)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text('$c s', style: Pb.t(15, weight: 700, color: c == secs ? Pb.bg : Pb.text)),
+                      selected: c == secs,
+                      showCheckmark: false,
+                      backgroundColor: Pb.card,
+                      selectedColor: Pb.green,
+                      side: BorderSide.none,
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        _g({'t': 'loto_auto', 'on': auto, 's': c});
+                      },
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ]),
+      ]),
+    );
   }
 
   // Bouton Pause / Reprendre de l'hôte, bien visible pendant le tirage (aussi dans le menu « ⋯ »)

@@ -44,6 +44,8 @@ export const LOTO = fastTimings({
   podiumMs: 25000,
 });
 const SPEED_MS = { Lente: 9000, Normale: 6000, Rapide: 4000 };
+// Tirage automatique : temps entre deux boules réglable par l'hôte pendant la partie (secondes)
+export const AUTO_S = [4, 6, 9, 12, 15, 20];
 export const PRIZES = [
   { id: 'ligne', title: 'Une ligne', lines: 1, points: 300 },
   { id: 'deux', title: 'Deux lignes', lines: 2, points: 500 },
@@ -167,6 +169,9 @@ export class LotoGame extends BaseGame {
     if (process.env.PB_FAST) this.speed = Math.round(this.speed / 10);
     this.paper = opts.mode === 'Cartons papier';
     this.auto = !this.paper && opts.marquage === 'Automatique';
+    // Tirage : automatique (toutes les `speed` ms) ou à la main (« Tirer une boule » de l'hôte) ;
+    // cartons papier : à la main au départ, l'hôte peut passer en auto pendant la partie
+    this.autoDraw = !this.paper;
     this.bag = shuffle(Array.from({ length: 90 }, (_, i) => i + 1));
     this.drawn = [];
     this.drawnSet = new Set();
@@ -203,8 +208,10 @@ export class LotoGame extends BaseGame {
     } else {
       this.paused = false;
       const fn = this.next;
-      super.schedule(this.pausedLeft, () => fn && fn());
-      this.duration = this.pausedDuration;
+      if (fn) {
+        super.schedule(this.pausedLeft, () => fn());
+        this.duration = this.pausedDuration;
+      }
       this.note('resume');
     }
     this.changed();
@@ -226,7 +233,7 @@ export class LotoGame extends BaseGame {
 
   start() {
     // Cartons papier : pas de choix de cartons, on tire tout de suite après l'intro
-    this.schedule(LOTO.introMs, () => (this.paper ? this.draw() : this.choose()));
+    this.schedule(LOTO.introMs, () => (this.paper ? this.firstDraw() : this.choose()));
   }
 
   note(k, extra = {}) { this.event = { seq: ++this.seq, k, ...extra }; }
@@ -276,7 +283,7 @@ export class LotoGame extends BaseGame {
         if (!mine.includes(no)) mine.push(no);
       }
     }
-    this.draw();
+    this.firstDraw();
   }
 
   // ---------------------------------------------------------------- tirage
@@ -284,6 +291,38 @@ export class LotoGame extends BaseGame {
   // Nouvelle boule : la TV fait tourner le boulier (phase « roll », numéro seulement dans
   // `rolling` pour l'animation), puis la boule est dévoilée à tous (reveal)
   // Une boule sort du boulier (la TV l'anime), puis elle est révélée
+  // Début du tirage : première boule tout de suite en automatique, sinon on attend l'hôte
+  firstDraw() {
+    if (this.autoDraw) return this.draw();
+    this.phase = 'draw';
+    this.nextDraw(0);
+    this.changed();
+  }
+
+  // Après une boule (ou un gain, une fausse annonce) : la suivante dans `ms` en automatique ;
+  // à la main, rien de prévu (pas de minuteur), on attend « Tirer une boule »
+  nextDraw(ms) {
+    if (this.autoDraw) return this.schedule(ms, () => this.draw());
+    clearTimeout(this.timer);
+    this.next = null;
+    this.duration = 0;
+    this.deadline = Date.now();
+  }
+
+  // Hôte : « Tirer une boule » (quand aucune n'est en train de sortir)
+  drawNow() {
+    if (this.phase !== 'draw' || this.rolling != null || this.paused) return;
+    this.draw();
+  }
+
+  // Hôte : tirage automatique oui / non, et temps entre deux boules
+  setAuto(on, s) {
+    if (AUTO_S.includes(s)) this.speed = process.env.PB_FAST ? s * 100 : s * 1000;
+    this.autoDraw = on === true;
+    if (this.phase === 'draw' && this.rolling == null && !this.paused) this.nextDraw(LOTO.gapMs);
+    this.changed();
+  }
+
   draw() {
     if (this.over || this.paused) return;
     const n = this.bag.pop();
@@ -304,7 +343,7 @@ export class LotoGame extends BaseGame {
       for (const pid of this.mine.keys()) if (this.grids(pid).some((g) => g.some((row) => row.includes(n)))) this.marks.get(pid).add(n);
       if (this.autoWin()) return;
     }
-    this.schedule(Math.max(LOTO.gapMs, this.speed - LOTO.rollMs), () => this.draw());
+    this.nextDraw(Math.max(LOTO.gapMs, this.speed - LOTO.rollMs));
     this.changed();
   }
 
@@ -340,7 +379,7 @@ export class LotoGame extends BaseGame {
     // Automatique : les boules déjà tirées donnent peut-être déjà le prix suivant
     if (this.auto && this.autoWin()) return;
     this.phase = 'draw';
-    this.schedule(LOTO.gapMs, () => this.draw());
+    this.nextDraw(LOTO.gapMs);
     this.changed();
   }
 
@@ -370,7 +409,7 @@ export class LotoGame extends BaseGame {
     }
     this.note('nope');
     this.phase = 'draw';
-    this.schedule(LOTO.gapMs, () => this.draw());
+    this.nextDraw(LOTO.gapMs);
     this.changed();
   }
 
@@ -398,6 +437,7 @@ export class LotoGame extends BaseGame {
 
   end() {
     if (this.phase === 'podium') return;
+    this.paused = false; // sinon « Retour au salon » était ignoré (podium atteint pendant une pause)
     this.podium(LOTO.podiumMs);
   }
 
@@ -436,7 +476,9 @@ export class LotoGame extends BaseGame {
     if (m.t === 'game_pause' && p.pid === this.room.hostPid) return this.togglePause();
     if (m.t === 'loto_check' && p.pid === this.room.hostPid) return this.check();
     if (m.t === 'loto_verdict' && p.pid === this.room.hostPid) return this.verdict(m.ok === true, m.name);
-    if (this.paused && m.t === 'game_skip') return; // en pause : « Suivant » ne fait rien
+    if (m.t === 'loto_draw' && p.pid === this.room.hostPid) return this.drawNow();
+    if (m.t === 'loto_auto' && p.pid === this.room.hostPid) return this.setAuto(m.on, m.s);
+    if (this.paused && m.t === 'game_skip' && this.phase !== 'podium') return; // en pause : « Suivant » ne fait rien
     if (m.t === 'loto_claim') return this.claim(p);
     if (m.t === 'loto_mark') {
       const marks = this.marks.get(p.pid);
@@ -489,6 +531,10 @@ export class LotoGame extends BaseGame {
       prize: prize ? { id: prize.id, title: prize.title, points: prize.points } : null,
       auto: this.auto,
       paper: this.paper,
+      autoDraw: this.autoDraw,
+      autoS: Math.round(this.speed / 1000),
+      autoChoices: AUTO_S,
+      waiting: this.phase === 'draw' && this.rolling == null && !this.autoDraw && !this.paused,
       winners: this.winners.map((w) => ({ prize: w.prize, title: w.title, pids: w.pids, names: w.names })),
       near: near.slice(0, 6),
       event: this.event,

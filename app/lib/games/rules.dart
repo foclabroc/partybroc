@@ -219,7 +219,7 @@ const gameRules = <String, (String, List<(String, List<String>)>)>{
         'Au début, chacun choisit ses cartons dans sa liste (1 ou 2 selon l’hôte), puis appuie sur « Commencer ».',
       ]),
       ('Le tirage', [
-        'La TV tire les boules une à une.',
+        'La TV tire les boules une à une : l’hôte appuie sur « Tirer une boule », ou met le tirage en automatique (de 4 à 20 secondes entre deux boules).',
         'Marquage « À la main » : touche les numéros sortis sur tes cartons, puis appuie sur le gros bouton pour annoncer ta ligne ou ton carton plein. Une fausse annonce te bloque 5 secondes.',
         'Marquage « Automatique » : tout se coche tout seul.',
         'Mode « Cartons papier » : on joue avec de vrais cartons, l’hôte vérifie quand quelqu’un crie.',

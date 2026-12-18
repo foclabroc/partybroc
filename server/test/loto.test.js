@@ -116,6 +116,38 @@ try {
     step('Cartons papier : vérifier, faux, gagnant avec son prénom');
   }
 
+  {
+    // Tirage à la main (cartons papier par défaut), puis automatique réglé par l'hôte
+    const g = offline(['a'], { mode: 'Cartons papier' });
+    let finished = false;
+    g.hooks.finished = () => { finished = true; };
+    const host = g.room.players.get('a');
+    g.firstDraw();
+    assert.equal(g.phase, 'draw');
+    assert.equal(g.publicState().waiting, true, 'on attend « Tirer une boule »');
+    assert.equal(g.rolling, null);
+    g.onMessage(host, { t: 'loto_draw' });
+    assert.ok(g.rolling != null, 'la boule sort');
+    assert.equal(g.publicState().waiting, false);
+    g.reveal();
+    assert.equal(g.drawn.length, 1);
+    assert.equal(g.publicState().waiting, true, 'à la main : pas de boule suivante toute seule');
+    g.onMessage(host, { t: 'loto_auto', on: true, s: 12 });
+    const st = g.publicState();
+    assert.equal(st.autoDraw, true);
+    assert.equal(st.waiting, false);
+    g.onMessage(host, { t: 'loto_auto', on: false, s: 99 });
+    assert.equal(g.publicState().autoDraw, false);
+    // Pause puis fin de partie : « Retour au salon » doit marcher tout de suite
+    g.onMessage(host, { t: 'game_pause' });
+    assert.equal(g.paused, true);
+    g.onMessage(host, { t: 'game_end' });
+    assert.equal(g.phase, 'podium');
+    g.onMessage(host, { t: 'game_skip' });
+    assert.equal(finished, true, 'retour au salon même si la partie était en pause');
+    step('Tirage à la main, auto réglable, retour au salon après une pause');
+  }
+
   // Partie complète en marquage automatique (cartons donnés au hasard à la fin du choix)
   const tv = await client(PORT);
   tv.send({ t: 'tv_hello' });
