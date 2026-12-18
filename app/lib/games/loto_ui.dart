@@ -457,7 +457,7 @@ class LotoTv extends StatelessWidget {
 
   // Le tableau des 90 numéros, en ampoules
   Widget _board(Set<int> drawn, int? last, {double gap = 9, double font = 30, double pad = 20}) {
-    return Container(
+    return RepaintBoundary(child: Container(
       padding: EdgeInsets.all(pad),
       decoration: BoxDecoration(
         gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A1608), Color(0xFF170C05)]),
@@ -477,35 +477,43 @@ class LotoTv extends StatelessWidget {
             ]),
           ),
       ]),
-    );
+    ));
   }
 
   Widget _boardCell(int n, bool on, bool last, double font) {
-    // Une couleur par dizaine (celle des boules) : sombre tant que le numéro n'est pas sorti
-    final col = lotoBallColor(n);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 400),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          center: const Alignment(-.2, -.3),
-          colors: on
-              ? [Color.lerp(col, Colors.white, .55)!, col, Color.lerp(col, Colors.black, .4)!]
-              : [Color.lerp(col, Colors.black, .62)!, Color.lerp(col, Colors.black, .74)!, Color.lerp(col, Colors.black, .84)!],
-          stops: const [0, .5, 1],
+    // Numéro sorti : la vraie boule posée dans son trou (couleur de sa dizaine, rond blanc) ;
+    // pas encore sorti : un trou sombre avec le numéro en creux
+    return LayoutBuilder(builder: (_, box) {
+      final d = box.maxWidth;
+      final hole = Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const RadialGradient(center: Alignment(.2, .35), colors: [Color(0xFF2A1C10), Color(0xFF120A04)]),
+          border: Border.all(color: const Color(0xFF3A2814), width: 1.5),
         ),
-        border: last ? Border.all(color: Colors.white, width: 4) : null,
-        boxShadow: on ? [BoxShadow(color: col.withValues(alpha: last ? .95 : .55), blurRadius: last ? 26 : 12, spreadRadius: last ? 4 : 0)] : null,
-      ),
-      child: Text(
-        '$n',
-        style: Pb.t(font, weight: 700, color: on ? Colors.white : Color.lerp(col, Colors.white, .15)!.withValues(alpha: .55)).copyWith(
-          shadows: on ? const [Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 2))] : null,
+        child: Text('$n', style: Pb.t(font, weight: 700, color: const Color(0xFF6E5A43))),
+      );
+      return Stack(alignment: Alignment.center, children: [
+        hole,
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 450),
+          switchInCurve: Curves.easeOutBack,
+          transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+          child: !on
+              ? const SizedBox.shrink()
+              : Container(
+                  key: const ValueKey('on'),
+                  decoration: last
+                      ? BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.white.withValues(alpha: .8), blurRadius: d * .35, spreadRadius: d * .06)])
+                      : null,
+                  child: LotoBall(n: n, size: d),
+                ),
         ),
-      ),
-    );
+      ]);
+    });
   }
+
 
 
   Widget _chip(PlayerView p, String text, Color c) => Container(
