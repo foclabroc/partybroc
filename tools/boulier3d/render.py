@@ -5,6 +5,7 @@
     python3 tools/boulier3d/render.py
 
 Sorties dans app/assets/loto/ :
+  (720 × 752, H.264 Baseline)
   boulier_repos.mp4   boucle de 8 s, boules au repos (la fin se fond dans le début : pas de saut)
   boulier_tirage.mp4  4 s : mélange 1,1 s (la soufflerie s'emballe), une boule disparaît, les autres retombent ;
                       la 1re image est exactement celle du début de la boucle de repos
@@ -36,11 +37,21 @@ SETTLE_S = 3      # les boules retombent avant le début (pas filmé)
 IDLE_S = 9        # filmé ; la boucle garde 1 s → 9 s, la dernière seconde fondue dans [0, 1]
 MIX_S = 1.1       # mélange au début du tirage (comme LotoMachine)
 DRAW_S = 4.0
+H, CROP = 760, 8
+VH = H - CROP  # hauteur de la vidéo
+
+
+def fix(pt):
+    """Position en fraction de l'image rendue → fraction de la vidéo recadrée"""
+    return [pt[0], round((pt[1] * H - CROP) / VH, 4)]
 
 
 def encode(frames_dir, dst):
+    # 720 × 752 (multiples de 16 : certains décodeurs de TV refusent sinon), profil Baseline :
+    # on enlève 8 px de fond vide en haut de l'image rendue en 720 × 760
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-framerate', str(FPS), '-i', str(frames_dir / '%04d.png'),
-                    '-c:v', 'libx264', '-profile:v', 'main', '-level', '4.0', '-pix_fmt', 'yuv420p',
+                    '-vf', f'crop=720:{VH}:0:{CROP}',
+                    '-c:v', 'libx264', '-profile:v', 'baseline', '-level', '3.1', '-pix_fmt', 'yuv420p',
                     '-preset', 'veryfast', '-crf', '21', '-movflags', '+faststart', '-an', str(dst)], check=True)
 
 
@@ -111,6 +122,10 @@ def main():
 
             geo = pg.evaluate('geometry()')
             geo['start'] = start
+            geo['h'] = VH
+            geo['tube'] = [fix(p) for p in geo['tube']]
+            for k in ('tray', 'start'):
+                geo[k] = fix(geo[k])
             (OUT / 'boulier.json').write_text(json.dumps(geo, ensure_ascii=False))
             b.close()
         srv.shutdown()

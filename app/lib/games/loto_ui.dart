@@ -289,7 +289,10 @@ class LotoTv extends StatelessWidget {
         Center(child: _pausePanel(drawn, last)),
       ],
       // Cartons papier : quelqu'un a crié, on vérifie avec les numéros sortis
-      if (check) Center(child: _checkPanel(drawn, last, prize)),
+      if (check) ...[
+        Positioned.fill(child: ColoredBox(color: Pb.bg.withValues(alpha: .85))),
+        Center(child: _checkPanel(drawn, last, prize)),
+      ],
       if (win && !paused) ...[
         Center(child: _winPanel(ev!)),
         const Positioned.fill(child: IgnorePointer(child: Fireworks())),
@@ -297,14 +300,35 @@ class LotoTv extends StatelessWidget {
     ]);
   }
 
-  Widget _pausePanel(Set<int> drawn, int? last) {
+  // Pause et vérification d'un carton (cartons papier) : le tableau des 90 en grand
+  Widget _pausePanel(Set<int> drawn, int? last) => _bigBoard(
+        drawn,
+        last,
+        head: [
+          const Icon(Icons.pause_circle_filled_rounded, size: 130, color: Pb.yellow),
+          Text('Pause', style: Pb.t(96, weight: 700)),
+          Text('On vérifie !', style: Pb.t(40, weight: 600, color: Pb.yellow)),
+        ],
+        foot: 'L’hôte reprendra la partie',
+      );
+
+  Widget _checkPanel(Set<int> drawn, int? last, Map? prize) => _bigBoard(
+        drawn,
+        last,
+        head: [
+          Text('📢', style: Pb.t(110)),
+          if (prize != null) Text('« ${prize['title']} ! »', textAlign: TextAlign.center, style: Pb.t(60, weight: 700, color: Pb.yellow)),
+          Text('On vérifie…', style: Pb.t(44, weight: 600)),
+        ],
+        foot: 'Compare le carton avec le tableau',
+      );
+
+  Widget _bigBoard(Set<int> drawn, int? last, {required List<Widget> head, required String foot}) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(
         width: 400,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.pause_circle_filled_rounded, size: 130, color: Pb.yellow),
-          Text('Pause', style: Pb.t(96, weight: 700)),
-          Text('On vérifie !', style: Pb.t(40, weight: 600, color: Pb.yellow)),
+          ...head,
           const SizedBox(height: 40),
           if (last != null) ...[
             Text('Dernière boule', style: Pb.t(30, color: Pb.muted)),
@@ -314,37 +338,12 @@ class LotoTv extends StatelessWidget {
           ],
           Text('${drawn.length} boule${drawn.length > 1 ? 's' : ''} sortie${drawn.length > 1 ? 's' : ''}', style: Pb.t(40, weight: 700)),
           const SizedBox(height: 8),
-          Text('L’hôte reprendra la partie', style: Pb.t(28, color: Pb.muted)),
+          Text(foot, textAlign: TextAlign.center, style: Pb.t(28, color: Pb.muted)),
         ]),
       ),
       const SizedBox(width: 40),
       SizedBox(width: 1120, child: _board(drawn, last, gap: 12, font: 42, pad: 26)),
     ]);
-  }
-
-  Widget _checkPanel(Set<int> drawn, int? last, Map? prize) {
-    final sorted = drawn.toList()..sort();
-    return Container(
-      width: 1600,
-      padding: const EdgeInsets.fromLTRB(50, 36, 50, 40),
-      decoration: BoxDecoration(color: Pb.bg2, borderRadius: BorderRadius.circular(40), border: Border.all(color: Pb.yellow, width: 6)),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('📢 ${prize == null ? '' : '« ${prize['title']} ! »'}  On vérifie…', style: Pb.t(70, weight: 700, color: Pb.yellow)),
-        const SizedBox(height: 10),
-        Text('Les ${sorted.length} numéros sortis :', style: Pb.t(34, color: Pb.muted)),
-        const SizedBox(height: 24),
-        Wrap(alignment: WrapAlignment.center, spacing: 14, runSpacing: 14, children: [
-          for (final n in sorted)
-            Container(
-              width: sorted.length > 50 ? 84 : 104,
-              height: sorted.length > 50 ? 64 : 78,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: lotoBallColor(n), borderRadius: BorderRadius.circular(16), border: n == last ? Border.all(color: Colors.white, width: 4) : null),
-              child: Text('$n', style: Pb.t(sorted.length > 50 ? 34 : 42, weight: 700, color: Colors.white)),
-            ),
-        ]),
-      ]),
-    );
   }
 
   Widget _winPanel(Map ev) {

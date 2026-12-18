@@ -68,6 +68,7 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
   VideoPlayerController? _idle, _draw;
   _Geo? _geo;
   bool _ready = false, _failed = false, _drawOn = false;
+  String? _error; // pourquoi les vidéos ne se lancent pas (affiché en petit sous le boulier 2D)
   late final Ticker _ticker;
   final _tick = ValueNotifier<int>(0);
   int? _out; // boule tirée en train de sortir
@@ -82,14 +83,14 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool retry = true}) async {
     VideoPlayerController? idle, draw;
     try {
       final geo = _Geo(jsonDecode(await rootBundle.loadString('assets/loto/boulier.json')) as Map);
       final opts = VideoPlayerOptions(mixWithOthers: true); // ne coupe pas la musique
       idle = VideoPlayerController.asset('assets/loto/boulier_repos.mp4', videoPlayerOptions: opts);
       draw = VideoPlayerController.asset('assets/loto/boulier_tirage.mp4', videoPlayerOptions: opts);
-      await Future.wait([idle.initialize(), draw.initialize()]).timeout(const Duration(seconds: 10));
+      await Future.wait([idle.initialize(), draw.initialize()]).timeout(const Duration(seconds: 25));
       await idle.setVolume(0);
       await draw.setVolume(0);
       await idle.setLooping(true);
@@ -106,10 +107,21 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
         _ready = true;
       });
       if (widget.rolling case final r?) _start(r);
-    } catch (_) {
+    } catch (e) {
       idle?.dispose();
       draw?.dispose();
-      if (mounted) setState(() => _failed = true);
+      debugPrint('Boulier 3D : vidéos indisponibles ($e)');
+      if (!mounted) return;
+      // Un second essai (la TV est parfois occupée au lancement du jeu), sinon boulier 2D
+      if (retry) {
+        await Future<void>.delayed(const Duration(seconds: 3));
+        if (mounted) return _load(retry: false);
+        return;
+      }
+      setState(() {
+        _failed = true;
+        _error = '$e';
+      });
     }
   }
 
@@ -166,7 +178,13 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final w = widget;
     if (_failed || !_ready) {
-      return LotoMachine2D(drawn: w.drawn, rolling: w.rolling, last: w.last, width: w.width, height: w.height);
+      final m2 = LotoMachine2D(drawn: w.drawn, rolling: w.rolling, last: w.last, width: w.width, height: w.height);
+      if (_error == null) return m2;
+      final err = _error!.length > 90 ? '${_error!.substring(0, 90)}…' : _error!;
+      return Stack(children: [
+        m2,
+        Positioned(left: 8, right: 8, bottom: 4, child: Text('Boulier 3D indisponible : $err', style: Pb.t(14, color: Pb.muted.withValues(alpha: .6)))),
+      ]);
     }
     final video = Stack(fit: StackFit.expand, children: [
       VideoPlayer(_idle!),
