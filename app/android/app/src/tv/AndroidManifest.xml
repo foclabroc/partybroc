@@ -11,9 +11,15 @@
     <application android:banner="@drawable/banner">
         <!-- Dessin Skia (OpenGL) au lieu d'Impeller : l'écran clignotait sur la TV avec Impeller -->
         <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/>
+        <!-- Une seule instance de l'appli TV : avec taskAffinity="" (modèle Flutter), le bouton
+             « Ouvrir » de l'installateur après une mise à jour puis le lanceur de la TV pouvaient
+             créer une 2e activité, donc 2 écrans PartyBroc (2 musiques, 2 connexions) en même temps -->
         <activity
             android:name=".MainActivity"
-            android:screenOrientation="landscape">
+            android:screenOrientation="landscape"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.foclabroc.partybroc"
+            tools:replace="android:launchMode,android:taskAffinity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>

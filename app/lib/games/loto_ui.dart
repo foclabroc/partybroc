@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -529,18 +530,9 @@ class LotoTv extends StatelessWidget {
 
   // Le tableau des 90 numéros, en ampoules
   Widget _board(Set<int> drawn, int? last, {double gap = 9, double font = 30, double pad = 20, bool noel = false}) {
-    final grid = Column(mainAxisSize: MainAxisSize.min, children: [
-        for (var r = 0; r < 9; r++)
-          Padding(
-            padding: EdgeInsets.only(bottom: r < 8 ? gap : 0),
-            child: Row(children: [
-              for (var c = 0; c < 10; c++) ...[
-                if (c > 0) SizedBox(width: gap),
-                Expanded(child: AspectRatio(aspectRatio: 1, child: _boardCell(r * 10 + c + 1, drawn.contains(r * 10 + c + 1), r * 10 + c + 1 == last, font, noel))),
-              ],
-            ]),
-          ),
-      ]);
+    // Un seul dessin pour les 90 cases (avant : 90 widgets avec chacun une ombre floue ;
+    // au-delà de ~60 boules la TV n'arrivait plus à suivre et l'écran clignotait)
+    final grid = LotoBoardGrid(drawn: drawn, last: last, gap: gap, font: font, noel: noel);
     // Noël : panneau vert sapin, double filet doré
     if (noel) {
       return RepaintBoundary(child: Container(
@@ -573,45 +565,6 @@ class LotoTv extends StatelessWidget {
       child: grid,
     ));
   }
-
-  Widget _boardCell(int n, bool on, bool last, double font, bool noel) {
-    // Numéro sorti : la vraie boule posée dans son trou (couleur de sa dizaine, rond blanc) ;
-    // pas encore sorti : un trou sombre avec le numéro en creux
-    return LayoutBuilder(builder: (_, box) {
-      final d = box.maxWidth;
-      // Noël : un simple rond cerclé d'or, numéro vert pâle
-      final hole = Container(
-        alignment: Alignment.center,
-        decoration: noel
-            ? BoxDecoration(shape: BoxShape.circle, border: Border.all(color: noelGold.withValues(alpha: .45), width: 1.5))
-            : BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const RadialGradient(center: Alignment(.2, .35), colors: [Color(0xFF2A1C10), Color(0xFF120A04)]),
-                border: Border.all(color: const Color(0xFF3A2814), width: 1.5),
-              ),
-        child: Text('$n', style: Pb.t(font * (noel ? .92 : 1), weight: noel ? 600 : 700, color: noel ? const Color(0xFF9FB8A8) : const Color(0xFF6E5A43))),
-      );
-      return Stack(alignment: Alignment.center, children: [
-        hole,
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 450),
-          switchInCurve: Curves.easeOutBack,
-          transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-          child: !on
-              ? const SizedBox.shrink()
-              : Container(
-                  key: const ValueKey('on'),
-                  decoration: last
-                      ? BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: (noel ? noelGoldLight : Colors.white).withValues(alpha: .8), blurRadius: d * .35, spreadRadius: d * .06)])
-                      : null,
-                  child: LotoBall(n: n, size: d),
-                ),
-        ),
-      ]);
-    });
-  }
-
-
 
   Widget _chip(PlayerView p, String text, Color c) => Container(
         padding: const EdgeInsets.fromLTRB(8, 6, 20, 6),
@@ -1191,4 +1144,189 @@ class _NoelBackdrop extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _NoelBackdrop old) => false;
+}
+
+/// Tableau des 90 numéros dessiné d'un coup : trous (numéro en creux) et boules sorties.
+/// Les boules viennent d'une image préparée une fois (ombre comprise), posées par un seul
+/// `drawAtlas` ; la dernière sortie grossit en arrivant et brille.
+class LotoBoardGrid extends StatefulWidget {
+  const LotoBoardGrid({super.key, required this.drawn, required this.last, this.gap = 9, this.font = 30, this.noel = false});
+  final Set<int> drawn;
+  final int? last;
+  final double gap, font;
+  final bool noel;
+
+  @override
+  State<LotoBoardGrid> createState() => _LotoBoardGridState();
+}
+
+class _LotoBoardGridState extends State<LotoBoardGrid> with SingleTickerProviderStateMixin {
+  // Une image de 90 boules par thème, partagée par tous les tableaux
+  static final _atlases = <bool, Future<ui.Image>>{};
+  static const _cell = 160.0, _ball = 128.0;
+
+  late final _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 450), value: 1);
+  ui.Image? _atlas;
+  List<TextPainter> _labels = const [];
+  (double, bool)? _labelsFor;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAtlas();
+  }
+
+  @override
+  void didUpdateWidget(LotoBoardGrid old) {
+    super.didUpdateWidget(old);
+    if (old.noel != widget.noel) _loadAtlas();
+    if (widget.last != null && widget.last != old.last && widget.drawn.contains(widget.last)) _pop.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    for (final t in _labels) {
+      t.dispose();
+    }
+    super.dispose();
+  }
+
+  void _loadAtlas() {
+    final noel = widget.noel;
+    _atlases.putIfAbsent(noel, () => _makeAtlas(noel)).then((img) {
+      if (mounted && widget.noel == noel) setState(() => _atlas = img);
+    });
+  }
+
+  static Future<ui.Image> _makeAtlas(bool noel) {
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    const r = _ball / 2;
+    for (var n = 1; n <= 90; n++) {
+      final o = Offset((n - 1) % 10 * _cell + _cell / 2, (n - 1) ~/ 10 * _cell + _cell / 2);
+      final col = lotoBallColor(n, noel: noel);
+      // ombre floue dessinée une seule fois ici
+      c.drawCircle(o + const Offset(0, r * .12), r, Paint()
+        ..color = Colors.black.withValues(alpha: .45)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, r * .12));
+      c.drawCircle(o, r, Paint()..shader = lotoBallGradient(col, noel: noel).createShader(Rect.fromCircle(center: o, radius: r)));
+      c.drawCircle(o, r * .58, Paint()..color = noel ? const Color(0xFFFFFAF0) : Colors.white);
+      final t = TextPainter(
+        text: TextSpan(text: '$n', style: Pb.t(_ball * .3, weight: 700, color: noel ? const Color(0xFF1D2A22) : _ink, height: 1)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      t.paint(c, o - Offset(t.width / 2, t.height / 2));
+      t.dispose();
+    }
+    return rec.endRecording().toImage((_cell * 10).toInt(), (_cell * 9).toInt());
+  }
+
+  // Numéros en creux des cases vides (mis en page une fois par taille)
+  List<TextPainter> _labelsOf(double font) {
+    if (_labelsFor == (font, widget.noel)) return _labels;
+    for (final t in _labels) {
+      t.dispose();
+    }
+    final noel = widget.noel;
+    _labelsFor = (font, noel);
+    return _labels = [
+      for (var n = 1; n <= 90; n++)
+        TextPainter(
+          text: TextSpan(text: '$n', style: Pb.t(font * (noel ? .92 : 1), weight: noel ? 600 : 700, color: noel ? const Color(0xFF9FB8A8) : const Color(0xFF6E5A43))),
+          textDirection: TextDirection.ltr,
+        )..layout(),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final d = (box.maxWidth - widget.gap * 9) / 10;
+        final h = d * 9 + widget.gap * 8;
+        return SizedBox(
+          width: box.maxWidth,
+          height: h,
+          child: CustomPaint(
+            painter: _BoardPainter(
+              drawn: widget.drawn,
+              last: widget.last,
+              d: d,
+              gap: widget.gap,
+              noel: widget.noel,
+              atlas: _atlas,
+              labels: _labelsOf(widget.font),
+              pop: _pop,
+            ),
+          ),
+        );
+      });
+}
+
+class _BoardPainter extends CustomPainter {
+  _BoardPainter({required this.drawn, required this.last, required this.d, required this.gap, required this.noel, required this.atlas, required this.labels, required this.pop})
+      : super(repaint: pop);
+  final Set<int> drawn;
+  final int? last;
+  final double d, gap;
+  final bool noel;
+  final ui.Image? atlas;
+  final List<TextPainter> labels;
+  final Animation<double> pop;
+
+  Offset _center(int n) => Offset((n - 1) % 10 * (d + gap) + d / 2, (n - 1) ~/ 10 * (d + gap) + d / 2);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = d / 2;
+    // Trous des numéros pas encore sortis
+    final hole = Paint();
+    final rim = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = noel ? noelGold.withValues(alpha: .45) : const Color(0xFF3A2814);
+    for (var n = 1; n <= 90; n++) {
+      if (drawn.contains(n)) continue;
+      final o = _center(n);
+      if (!noel) {
+        hole.shader = const RadialGradient(center: Alignment(.2, .35), colors: [Color(0xFF2A1C10), Color(0xFF120A04)]).createShader(Rect.fromCircle(center: o, radius: r));
+        canvas.drawCircle(o, r, hole);
+      }
+      canvas.drawCircle(o, r - .75, rim);
+      final t = labels[n - 1];
+      t.paint(canvas, o - Offset(t.width / 2, t.height / 2));
+    }
+    // Lueur derrière la dernière boule (dégradé, pas de flou)
+    final l = last;
+    final popV = Curves.easeOutBack.transform(pop.value.clamp(0.0, 1.0));
+    if (l != null && drawn.contains(l)) {
+      final o = _center(l);
+      final glow = noel ? noelGoldLight : Colors.white;
+      canvas.drawCircle(o, r * 1.45 * popV, Paint()..shader = RadialGradient(colors: [glow.withValues(alpha: .85), glow.withValues(alpha: .35), glow.withValues(alpha: 0)], stops: const [.55, .75, 1]).createShader(Rect.fromCircle(center: o, radius: r * 1.45)));
+    }
+    // Boules sorties
+    final img = atlas;
+    if (img == null) {
+      for (final n in drawn) {
+        final o = _center(n);
+        final s = n == l ? popV : 1.0;
+        canvas.drawCircle(o, r * s, Paint()..shader = lotoBallGradient(lotoBallColor(n, noel: noel), noel: noel).createShader(Rect.fromCircle(center: o, radius: r)));
+      }
+      return;
+    }
+    const cell = _LotoBoardGridState._cell, ball = _LotoBoardGridState._ball;
+    final xf = <RSTransform>[], src = <Rect>[];
+    for (final n in drawn) {
+      if (n < 1 || n > 90) continue;
+      final o = _center(n);
+      final sc = d / ball * (n == l ? popV : 1.0);
+      if (sc <= 0) continue;
+      src.add(Rect.fromLTWH((n - 1) % 10 * cell, (n - 1) ~/ 10 * cell, cell, cell));
+      xf.add(RSTransform.fromComponents(rotation: 0, scale: sc, anchorX: cell / 2, anchorY: cell / 2, translateX: o.dx, translateY: o.dy));
+    }
+    canvas.drawAtlas(img, xf, src, null, null, null, Paint()..filterQuality = FilterQuality.medium);
+  }
+
+  @override
+  bool shouldRepaint(_BoardPainter old) =>
+      old.atlas != atlas || old.last != last || old.d != d || old.noel != noel || old.labels != labels || old.drawn.length != drawn.length || !old.drawn.containsAll(drawn);
 }
