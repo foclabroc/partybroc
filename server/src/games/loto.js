@@ -21,6 +21,7 @@
 // s'affichent à la fin.
 import crypto from 'node:crypto';
 import { BaseGame, botMs, fastTimings, shuffle } from './common.js';
+import { db } from '../db.js';
 
 export const LOTO = fastTimings({
   cartons: [1, 2],
@@ -55,13 +56,17 @@ export const PRIZES = [
 ];
 // Quelques surnoms du loto, lus par l'animateur et écrits sous la boule
 export const NICKNAMES = {
-  1: 'le petit', 2: 'le petit canard', 3: 'jamais deux sans trois', 4: 'les quatre saisons', 5: 'les doigts de la main',
-  7: 'les sept nains', 8: 'le bonhomme de neige', 9: 'neuf comme un sou neuf', 10: 'dix de der', 11: 'les jambes de Dalida',
-  12: 'la douzaine', 13: 'le porte-bonheur', 14: 'le feu d’artifice', 15: 'le quinze de France', 18: 'l’appel du 18 juin',
-  20: 'vingt sur vingt', 21: 'le blackjack', 22: 'les deux canards', 24: 'les heures de la journée', 25: 'Noël',
-  31: 'le réveillon', 33: 'l’âge du Christ', 36: 'les trente-six chandelles', 40: 'la quarantaine', 44: 'les chaises de grand-mère',
-  50: 'la moitié de cent', 59: 'le Nord', 62: 'le Pas-de-Calais', 66: 'la route 66', 75: 'Paris', 77: 'les deux drapeaux',
-  80: 'le tour du monde', 88: 'les deux bonshommes de neige', 89: 'la Révolution', 90: 'le grand-père',
+  1: 'le petit', 2: 'le petit canard', 3: 'l’anniversaire de Charlène et Sandrine', 4: 'l’anniversaire de Naya',
+  5: 'les doigts de la main', 6: 'l’anniversaire de Jade', 7: 'les sept nains', 8: 'le bonhomme de neige',
+  9: 'neuf comme un sou neuf', 10: 'dix de der', 11: 'l’anniversaire de Cyril, Fabienne et Audrey',
+  12: 'l’anniversaire de Christiane', 13: 'l’anniversaire de Nathan', 14: 'le feu d’artifice', 15: 'l’anniversaire de Mélyne',
+  16: 'l’anniversaire de Manu', 18: 'l’appel du 18 juin', 20: 'l’anniversaire de Shanna et Elynna',
+  21: 'l’anniversaire d’Elisabeth', 22: 'v’là les flics', 23: 'l’anniversaire d’Ylann', 24: 'les heures de la journée',
+  25: 'Noël', 26: 'l’anniversaire de Cédric le meilleur', 29: 'l’anniversaire d’Élodie', 30: 'l’anniversaire de Jonathan',
+  31: 'le réveillon', 33: 'l’âge du Christ', 36: 'les trente-six chandelles', 40: 'la quarantaine',
+  44: 'les chaises de grand-mère', 50: 'la moitié de cent', 59: 'le Nord', 62: 'le Pas-de-Calais', 66: 'la route 66',
+  69: 'à l’endroit, à l’envers, ça va le faire', 75: 'Paris', 77: 'les deux drapeaux', 80: 'le tour du monde',
+  88: 'les deux bonshommes de neige', 89: 'la Révolution', 90: 'le grand-père',
 };
 
 // ------------------------------------------------------------------ série de cartons
@@ -160,7 +165,15 @@ export class LotoGame extends BaseGame {
   static id = 'loto';
 
   static async create(room, opts, hooks) {
-    return new LotoGame(room, hooks, opts);
+    const g = new LotoGame(room, hooks, opts);
+    // Salon permanent : expressions modifiées par l'hôte (sql/16_loto_expressions.sql)
+    if (room.perm) g.custom = (await db.lotoNicks(room.code)) ?? {};
+    return g;
+  }
+
+  // Expression d'un numéro (modifiée dans ce salon, sinon celle par défaut) ; '' = aucune
+  nickOf(n) {
+    return this.custom?.[n] ?? NICKNAMES[n] ?? '';
   }
 
   constructor(room, hooks, opts = {}) {
@@ -521,6 +534,7 @@ export class LotoGame extends BaseGame {
       }
       near.sort((a, b) => a.miss - b.miss);
     }
+    const last = this.drawn[this.drawn.length - 1];
     const s = {
       ...this.base('loto'),
       seq: this.seq,
@@ -531,7 +545,10 @@ export class LotoGame extends BaseGame {
       last: this.drawn[this.drawn.length - 1] ?? null,
       rolling: this.rolling,
       paused: this.paused,
-      nick: NICKNAMES[this.drawn[this.drawn.length - 1]] ?? null,
+      nick: last ? this.nickOf(last) || null : null,
+      // Voix : 'rec' = annonce enregistrée complète (assets/voix/loto_N.ogg), 'num' = numéro
+      // enregistré (lotonum_N.ogg) puis l'expression modifiée lue par la synthèse vocale
+      nickVoice: last && this.custom?.[last] !== undefined && this.custom[last] !== (NICKNAMES[last] ?? '') ? 'num' : 'rec',
       prize: prize ? { id: prize.id, title: prize.title, points: prize.points } : null,
       auto: this.auto,
       paper: this.paper,

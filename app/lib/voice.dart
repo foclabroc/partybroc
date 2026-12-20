@@ -15,6 +15,7 @@ class Voice {
   final _clip = AudioPlayer(); // annonces enregistrées (boules du Loto)
   bool muted = false;
   bool _ready = false;
+  String? _then; // lu par la synthèse vocale à la fin de l'annonce enregistrée
 
   Future<void> init() async {
     if (_ready) return;
@@ -33,20 +34,32 @@ class Voice {
       _tts.setErrorHandler((_) => Music.instance.duck(false));
       await pbMixAudio(_clip); // ne coupe pas la musique (focus audio Android)
       await _clip.setReleaseMode(ReleaseMode.stop);
-      _clip.onPlayerComplete.listen((_) => Music.instance.duck(false));
+      _clip.onPlayerComplete.listen((_) {
+        final t = _then;
+        _then = null;
+        if (t != null && t.isNotEmpty) {
+          say(t); // la suite de l'annonce, lue par la synthèse vocale
+        } else {
+          Music.instance.duck(false);
+        }
+      });
     } catch (_) {}
   }
 
   /// Joue une annonce enregistrée (`assets/voix/<name>.ogg`) ; si elle ne se lance pas,
   /// la synthèse vocale lit [fallback] à la place
-  Future<void> play(String name, {String? fallback}) async {
+  /// [then] : texte lu par la synthèse vocale juste après (expression du Loto modifiée)
+  Future<void> play(String name, {String? fallback, String? then}) async {
     if (muted || !_ready) return;
     try {
       await _tts.stop();
+      _then = null;
       await _clip.stop();
       Music.instance.duck(true);
+      _then = then;
       await _clip.play(AssetSource('voix/$name.ogg'), volume: 1);
     } catch (_) {
+      _then = null;
       Music.instance.duck(false);
       if (fallback != null) await say(fallback);
     }
@@ -57,6 +70,7 @@ class Voice {
     if (muted || !_ready) return;
     final t = clean(text);
     if (t.isEmpty) return;
+    _then = null;
     try {
       await _clip.stop();
       await _tts.stop();
@@ -65,6 +79,7 @@ class Voice {
   }
 
   Future<void> stop() async {
+    _then = null;
     try {
       await _clip.stop();
       await _tts.stop();
@@ -152,7 +167,14 @@ class VoiceDirector {
     if (text == null || text.isEmpty) return;
     // Loto : la boule est annoncée par une voix enregistrée (tools/voix_loto.py)
     if (id == 'loto' && phase == 'draw' && live['last'] is num) {
-      v.play('loto_${(live['last'] as num).toInt()}', fallback: text);
+      final n = (live['last'] as num).toInt();
+      if (live['nickVoice'] == 'num') {
+        // Expression modifiée dans ce salon : numéro enregistré, puis l'expression par la TV
+        final nick = live['nick'] as String?;
+        v.play('lotonum_$n', fallback: text, then: nick == null || nick.isEmpty ? null : '${nick[0].toUpperCase()}${nick.substring(1)} !');
+      } else {
+        v.play('loto_$n', fallback: text);
+      }
     } else {
       v.say(text);
     }

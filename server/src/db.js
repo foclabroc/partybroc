@@ -193,6 +193,22 @@ export const db = {
     };
   },
 
+  // Loto : expressions modifiées d'un salon permanent ({n: texte}), null sans base ou sans
+  // sql/16_loto_expressions.sql
+  async lotoNicks(code) {
+    const r = await q('select n, text from pb.pb_loto_nicks where code = $1', [code]);
+    return r ? Object.fromEntries(r.rows.map((x) => [x.n, x.text])) : null;
+  },
+
+  // text null = retour à l'expression par défaut ; renvoie false si ça n'a pas marché
+  async setLotoNick(code, n, text) {
+    const r = text === null
+      ? await q('delete from pb.pb_loto_nicks where code = $1 and n = $2', [code, n])
+      : await q(`insert into pb.pb_loto_nicks (code, n, text) values ($1, $2, $3)
+                 on conflict (code, n) do update set text = excluded.text, updated_at = now()`, [code, n, text]);
+    return r !== null;
+  },
+
   async close() {
     if (pool) await pool.end();
   },

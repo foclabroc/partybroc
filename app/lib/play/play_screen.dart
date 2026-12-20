@@ -20,6 +20,7 @@ import '../games/preferences_ui.dart';
 import '../games/quiadit_ui.dart';
 import '../games/photoroulette_ui.dart';
 import '../games/loto_ui.dart';
+import '../games/loto_nicks.dart';
 import '../games/oie_ui.dart';
 import '../games/serpents_ui.dart';
 import '../games/yams_ui.dart';
@@ -187,6 +188,8 @@ class _PlayScreenState extends State<PlayScreen> {
         return;
       case 'perm_stats':
         _stats.value = m;
+      case 'loto_nicks':
+        LotoNicks.list.value = (m['list'] as List? ?? const []).whereType<Map<String, dynamic>>().toList();
       case 'joined':
         _sCode = m['code'] as String;
         _sToken = m['token'] as String;
@@ -812,6 +815,15 @@ class _LobbyView extends StatelessWidget {
                 for (final (i, e) in game.options.entries.indexed) ...[
                   if (i > 0) Divider(height: 1, color: Pb.text.withValues(alpha: .07)),
                   Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: option(e)),
+                ],
+                // Loto d'un salon permanent : expressions des numéros modifiables
+                if (game.id == 'loto' && room.perm) ...[
+                  Divider(height: 1, color: Pb.text.withValues(alpha: .07)),
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LotoNicksPage(send: send))),
+                    icon: const Icon(Icons.edit_note_rounded, color: Pb.cyan),
+                    label: Text('Expressions des numéros', style: Pb.t(16, weight: 600, color: Pb.cyan)),
+                  ),
                 ],
               ]),
             ),

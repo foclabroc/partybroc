@@ -7,6 +7,7 @@ import { WebSocketServer } from 'ws';
 import { config } from './config.js';
 import { imgFile, loadImages, allImgIds } from './images.js';
 import { db } from './db.js';
+import { NICKNAMES } from './games/loto.js';
 import {
   RoomManager, send, cleanName, cleanEmoji, decodePhoto, gameById, COLORS,
 } from './rooms.js';
@@ -158,6 +159,18 @@ function cleanChat(raw) {
 }
 
 // n actions par période et par joueur, au-delà c'est refusé
+// Liste des 90 expressions du Loto d'un salon permanent : {n, text, def, custom}
+async function sendLotoNicks(ws, code) {
+  const custom = await db.lotoNicks(code);
+  if (!custom) return err(ws, 'Il faut la base de données (sql/16_loto_expressions.sql)', 'no_db');
+  const list = Array.from({ length: 90 }, (_, i) => {
+    const n = i + 1;
+    const def = NICKNAMES[n] ?? '';
+    return { n, text: custom[n] ?? def, def, custom: n in custom };
+  });
+  send(ws, { t: 'loto_nicks', list });
+}
+
 function allow(p, kind, n, ms) {
   const now = Date.now();
   p.rate ??= {};
@@ -495,6 +508,24 @@ const handlers = {
     if (!room?.perm || !allow(ws, 'stats', 3, 5_000)) return;
     const st = await db.permStats(room.code, room.day);
     if (st) send(ws, { t: 'perm_stats', ...st });
+  },
+
+  // ---- Loto : expressions des numéros d'un salon permanent (modifiables par l'hôte) ----
+  async loto_nicks(ws) {
+    const { room, player: p } = ws.ctx;
+    if (!p || !room?.perm || !allow(ws, 'loto_nicks', 4, 5_000)) return;
+    await sendLotoNicks(ws, room.code);
+  },
+
+  async loto_nick_set(ws, m) {
+    const { room, player: p } = ws.ctx;
+    if (!p || !room?.perm || room.hostPid !== p.pid || !allow(ws, 'loto_nick', 40, 10_000)) return;
+    const n = Number(m.n);
+    if (!Number.isInteger(n) || n < 1 || n > 90) return;
+    // reset = expression par défaut ; sinon texte nettoyé (60 caractères, '' = aucune)
+    const text = m.reset ? null : String(m.text ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!(await db.setLotoNick(room.code, n, text))) return err(ws, 'Impossible d’enregistrer (base de données)', 'no_db');
+    await sendLotoNicks(ws, room.code);
   },
 
   // Fin de partie demandée depuis le podium ou en cours de jeu : relayé au jeu
