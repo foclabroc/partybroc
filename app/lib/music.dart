@@ -9,7 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Musique de fond de l'écran TV : « salon » au salon et au podium, « jeu » pendant les parties.
 /// Salon : les morceaux salon1…salon5.ogg en lecture aléatoire (le suivant démarre tout seul,
 /// jamais deux fois le même d'affilée). Jeu : jeu.ogg en boucle. Fichiers dans assets/music/
-/// (musiques Mixkit, licence gratuite sans mention obligatoire).
+/// (musiques Mixkit, licence gratuite sans mention obligatoire ; noel1…3 : Melodigne sur Pixabay,
+/// licence Pixabay, pour le Loto en thème Noël).
 /// Android : aucun de nos lecteurs ne prend le « focus audio ». Par défaut, chaque
 /// lecteur le prend en démarrant, et Android met alors en pause celui qui jouait :
 /// le bruitage d'arrivée d'un joueur coupait la musique du salon pour de bon.
@@ -29,6 +30,8 @@ class Music {
   static const playlists = <String, List<String>>{
     'salon': ['salon1', 'salon2', 'salon3', 'salon4', 'salon5'],
     'jeu': ['jeu'],
+    // Loto en thème Noël : 3 musiques de Noël (Melodigne, Pixabay) enchaînées, jamais la même deux fois d'affilée
+    'noel': ['noel1', 'noel2', 'noel3'],
   };
 
   final _player = AudioPlayer();

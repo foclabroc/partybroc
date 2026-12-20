@@ -30,6 +30,8 @@ export const LOTO = fastTimings({
   marks: ['À la main', 'Automatique'],
   defaultMarks: 'À la main',
   modes: ['Téléphones', 'Cartons papier'],
+  themes: ['Normal', 'Noël'],
+  defaultTheme: 'Normal',
   defaultMode: 'Téléphones',
   pool: 20,               // cartons proposés à chaque joueur
   introMs: 6000,
@@ -168,6 +170,8 @@ export class LotoGame extends BaseGame {
     this.speed = SPEED_MS[opts.vitesse] ?? SPEED_MS[LOTO.defaultSpeed];
     if (process.env.PB_FAST) this.speed = Math.round(this.speed / 10);
     this.paper = opts.mode === 'Cartons papier';
+    // Habillage de la TV et des cartons (Noël : thème doré + musiques de Noël sur la TV)
+    this.theme = opts.theme === 'Noël' ? 'noel' : 'normal';
     this.auto = !this.paper && opts.marquage === 'Automatique';
     // Tirage : automatique (toutes les `speed` ms) ou à la main (« Tirer une boule » de l'hôte) ;
     // cartons papier : à la main au départ, l'hôte peut passer en auto pendant la partie
@@ -531,6 +535,7 @@ export class LotoGame extends BaseGame {
       prize: prize ? { id: prize.id, title: prize.title, points: prize.points } : null,
       auto: this.auto,
       paper: this.paper,
+      theme: this.theme,
       autoDraw: this.autoDraw,
       autoS: Math.round(this.speed / 1000),
       autoChoices: AUTO_S,

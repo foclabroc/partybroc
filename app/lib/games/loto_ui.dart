@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -13,11 +15,43 @@ const _green = Color(0xFF3DAA3D);
 const _red = Color(0xFFE53935);
 const _ink = Color(0xFF111111);
 
-/// Couleur d'une boule selon sa dizaine
-Color lotoBallColor(int n) => const [
-      Color(0xFFE53935), Color(0xFFFF8A3D), Color(0xFFF5C318), Color(0xFF3DAA3D), Color(0xFF2EC4B6),
-      Color(0xFF2D7FE0), Color(0xFF7B5CFF), Color(0xFFC86BFF), Color(0xFFFF4FA3),
-    ][(n >= 90 ? 8 : n ~/ 10)];
+/// Thème du Loto (option « Thème » de l'hôte) : « noel » = Noël doré (fond vert sapin, or,
+/// boules métallisées, titre « Grand Loto de Noël »). Posé autour de la TV et du téléphone,
+/// lu par les boules, les cartons, le tableau et le boulier.
+class LotoTheme extends InheritedWidget {
+  const LotoTheme({super.key, required this.noel, required super.child});
+  final bool noel;
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<LotoTheme>()?.noel ?? false;
+
+  @override
+  bool updateShouldNotify(LotoTheme old) => old.noel != noel;
+}
+
+bool _isNoel(Map<String, dynamic> live) => live['theme'] == 'noel';
+
+// Couleurs du thème Noël doré
+const noelGold = Color(0xFFD8B25A);
+const noelGoldLight = Color(0xFFF3D58A);
+const noelGreen = Color(0xFF0D3A2B);
+const noelGreenDark = Color(0xFF082419);
+const noelMuted = Color(0xFFCFE3D6);
+
+/// Couleur d'une boule selon sa dizaine (Noël : rouge, or, vert, argent, bordeaux… métallisés)
+Color lotoBallColor(int n, {bool noel = false}) => (noel
+    ? const [
+        Color(0xFFC0182B), Color(0xFFD4A640), Color(0xFF1E7A52), Color(0xFFB9C3CC), Color(0xFF8E1B3A),
+        Color(0xFFE0B85C), Color(0xFF2A8F8A), Color(0xFFC87A3A), Color(0xFF6E4AB0),
+      ]
+    : const [
+        Color(0xFFE53935), Color(0xFFFF8A3D), Color(0xFFF5C318), Color(0xFF3DAA3D), Color(0xFF2EC4B6),
+        Color(0xFF2D7FE0), Color(0xFF7B5CFF), Color(0xFFC86BFF), Color(0xFFFF4FA3),
+      ])[(n >= 90 ? 8 : n ~/ 10)];
+
+/// Dégradé d'une boule : brillant normal, ou métal poli avec un éclat blanc (Noël)
+RadialGradient lotoBallGradient(Color c, {bool noel = false}) => noel
+    ? RadialGradient(center: const Alignment(-.36, -.44), colors: [Colors.white, Color.lerp(c, Colors.white, .45)!, c, Color.lerp(c, Colors.black, .55)!], stops: const [0, .14, .52, 1])
+    : RadialGradient(center: const Alignment(-.35, -.4), colors: [Color.lerp(c, Colors.white, .45)!, c, Color.lerp(c, Colors.black, .35)!], stops: const [0, .55, 1]);
 
 /// Une boule de loto
 class LotoBall extends StatelessWidget {
@@ -27,13 +61,14 @@ class LotoBall extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = lotoBallColor(n);
+    final noel = LotoTheme.of(context);
+    final c = lotoBallColor(n, noel: noel);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(center: const Alignment(-.35, -.4), colors: [Color.lerp(c, Colors.white, .45)!, c, Color.lerp(c, Colors.black, .35)!], stops: const [0, .55, 1]),
+        gradient: lotoBallGradient(c, noel: noel),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .45), blurRadius: size * .12, offset: Offset(0, size * .06))],
       ),
       alignment: Alignment.center,
@@ -41,8 +76,8 @@ class LotoBall extends StatelessWidget {
         width: size * .58,
         height: size * .58,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-        child: Text('$n', style: Pb.t(size * .3, weight: 700, color: _ink, height: 1)),
+        decoration: BoxDecoration(color: noel ? const Color(0xFFFFFAF0) : Colors.white, shape: BoxShape.circle),
+        child: Text('$n', style: Pb.t(size * .3, weight: 700, color: noel ? const Color(0xFF1D2A22) : _ink, height: 1)),
       ),
     );
   }
@@ -68,12 +103,16 @@ class LotoCarton extends StatelessWidget {
     final cw = (inner - 6) / 9;
     final ch = cw * 1.28;
     final k = width / 358; // échelle des petits textes
+    final noel = LotoTheme.of(context);
+    final red = noel ? noelGold : _red; // couleur du cadre et des traits
+    final ink = noel ? noelGreen : _red; // en-tête
+    final tint = noel ? noelGreen : this.tint;
     return Container(
       width: width,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         borderRadius: _outer,
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_red, Color.lerp(_red, Pb.yellow, .55)!, _red]),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: noel ? const [Color(0xFFA77C2A), Color(0xFFFBE7A8), Color(0xFFA77C2A)] : [_red, Color.lerp(_red, Pb.yellow, .55)!, _red]),
         boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 16, offset: Offset(0, 7))],
       ),
       child: Container(
@@ -85,27 +124,27 @@ class LotoCarton extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           // En-tête : nom du jeu et numéro de série dans un onglet rouge
           Row(children: [
-            Icon(Icons.star_rounded, size: 13 * k, color: _red),
+            Icon(Icons.star_rounded, size: 13 * k, color: noel ? noelGold : _red),
             SizedBox(width: 3 * k),
-            Text('PartyBroc · Loto', style: Pb.t(11.5 * k, weight: 700, color: _red).copyWith(fontStyle: FontStyle.italic)),
+            Text(noel ? 'PartyBroc · Grand Loto de Noël' : 'PartyBroc · Loto', style: Pb.t(11.5 * k, weight: 700, color: ink).copyWith(fontStyle: FontStyle.italic)),
             const Spacer(),
             if (no != null)
               Container(
                 padding: EdgeInsets.symmetric(horizontal: 8 * k, vertical: 2 * k),
-                decoration: BoxDecoration(color: _red, borderRadius: BorderRadius.circular(6 * k)),
-                child: Text('N° ${no.toString().padLeft(3, '0')}/$series', style: Pb.t(11.5 * k, weight: 700, color: Colors.white)),
+                decoration: BoxDecoration(color: ink, borderRadius: BorderRadius.circular(6 * k)),
+                child: Text('N° ${no.toString().padLeft(3, '0')}/$series', style: Pb.t(11.5 * k, weight: 700, color: noel ? noelGoldLight : Colors.white)),
               ),
           ]),
           SizedBox(height: 3 * k),
           Container(
             padding: const EdgeInsets.all(2),
-            decoration: const BoxDecoration(color: _red, borderRadius: BorderRadius.only(topLeft: Radius.circular(12), bottomRight: Radius.circular(12), topRight: Radius.circular(2), bottomLeft: Radius.circular(2))),
+            decoration: BoxDecoration(color: red, borderRadius: BorderRadius.only(topLeft: Radius.circular(12), bottomRight: Radius.circular(12), topRight: Radius.circular(2), bottomLeft: Radius.circular(2))),
             child: ClipRRect(
               borderRadius: const BorderRadius.only(topLeft: Radius.circular(10), bottomRight: Radius.circular(10), topRight: Radius.circular(1), bottomLeft: Radius.circular(1)),
               child: Column(children: [
                 for (var r = 0; r < 3; r++)
                   Row(children: [
-                    for (var c = 0; c < 9; c++) _cell(grid[r][c], cw, ch, r, c),
+                    for (var c = 0; c < 9; c++) _cell(grid[r][c], cw, ch, r, c, red, tint, noel),
                   ]),
               ]),
             ),
@@ -115,26 +154,27 @@ class LotoCarton extends StatelessWidget {
     );
   }
 
-  Widget _cell(int n, double w, double h, int r, int c) {
+  Widget _cell(int n, double w, double h, int r, int c, Color red, Color tint, bool noel) {
     final border = Border(
-      right: c < 8 ? const BorderSide(color: _red, width: 1.2) : BorderSide.none,
-      bottom: r < 2 ? const BorderSide(color: _red, width: 1.2) : BorderSide.none,
+      right: c < 8 ? BorderSide(color: red, width: 1.2) : BorderSide.none,
+      bottom: r < 2 ? BorderSide(color: red, width: 1.2) : BorderSide.none,
     );
     if (n == 0) return Container(width: w, height: h, decoration: BoxDecoration(color: tint, border: border));
     final marked = marks.contains(n);
+    final number = FittedBox(
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: Text('$n', style: Pb.t(h * .56, weight: 700, color: _ink, height: 1)),
+        ),
+      );
     return GestureDetector(
       onTap: onTap == null ? null : () => onTap!(n),
       child: Container(
         width: w,
         height: h,
-        decoration: BoxDecoration(color: Colors.white, border: border),
+        decoration: BoxDecoration(color: noel ? const Color(0xFFFFFAF0) : Colors.white, border: border),
         child: Stack(alignment: Alignment.center, children: [
-          FittedBox(
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: Text('$n', style: Pb.t(h * .56, weight: 700, color: _ink, height: 1)),
-            ),
-          ),
+          if (!noel) number,
           // Le jeton posé sur le numéro
           AnimatedScale(
             duration: const Duration(milliseconds: 160),
@@ -142,13 +182,21 @@ class LotoCarton extends StatelessWidget {
             child: Container(
               width: w * .86,
               height: w * .86,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Pb.pink.withValues(alpha: .62),
-                border: Border.all(color: Pb.pink, width: 2.5),
-              ),
+              // Noël : une boule dorée posée sur le numéro (le numéro reste lisible)
+              decoration: noel
+                  ? BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(center: const Alignment(-.36, -.44), colors: [Colors.white.withValues(alpha: .9), const Color(0xFFF6DD94).withValues(alpha: .8), const Color(0xFFD4A640).withValues(alpha: .7), const Color(0xFF7A5716).withValues(alpha: .75)], stops: const [0, .18, .55, 1]),
+                    )
+                  : BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Pb.pink.withValues(alpha: .62),
+                      border: Border.all(color: Pb.pink, width: 2.5),
+                    ),
             ),
           ),
+          // Noël : le numéro par-dessus la boule dorée
+          if (noel) number,
         ]),
       ),
     );
@@ -168,6 +216,17 @@ class LotoTv extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final noel = _isNoel(live);
+    final body = LotoTheme(noel: noel, child: Builder(builder: (_) => _body(noel)));
+    if (!noel) return body;
+    // Noël doré : fond vert sapin étoilé, boules suspendues
+    return Stack(children: [
+      const Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _NoelBackdrop()))),
+      Positioned.fill(child: body),
+    ]);
+  }
+
+  Widget _body(bool noel) {
     final ph = live.phase;
     final paper = live['paper'] == true;
     if (ph == 'podium') return paper ? _paperWinners() : TvPodium(room: room, live: live);
@@ -219,14 +278,26 @@ class LotoTv extends StatelessWidget {
         SizedBox(
           width: 720,
           child: Column(children: [
-            Text('Boule ${drawn.length} / 90', style: Pb.t(34, weight: 600, color: Pb.muted)),
-            LotoMachine(drawn: drawn, rolling: rolling, last: last, width: 720, height: 760),
+            if (noel)
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                const NoelTitle(size: 54),
+                const Spacer(),
+                Text('Boule ${drawn.length} / 90', style: Pb.t(30, weight: 600, color: noelMuted)),
+              ])
+            else
+              Text('Boule ${drawn.length} / 90', style: Pb.t(34, weight: 600, color: Pb.muted)),
+            LotoMachine(drawn: drawn, rolling: rolling, last: last, width: 720, height: noel ? 780 : 760),
             SizedBox(
               height: 60,
-              child: Text(rolling != null || nick == null || last == null ? '' : '$last : « $nick »', style: Pb.t(40, weight: 600, color: Pb.yellow)),
+              child: Text(rolling != null || nick == null || last == null ? '' : '$last : « $nick »', style: Pb.t(40, weight: 600, color: noel ? noelGoldLight : Pb.yellow)),
             ),
             if (prize != null)
-              TvChip(text: paper ? 'On joue : ${prize['title']}' : 'On joue : ${prize['title']} (${prize['points']} pts)', bg: Pb.pink, size: 36),
+              TvChip(
+                text: paper ? 'On joue : ${prize['title']}' : 'On joue : ${prize['title']} (${prize['points']} pts)',
+                bg: noel ? const Color(0xFF8E1B3A) : Pb.pink,
+                color: noel ? noelGoldLight : Pb.text,
+                size: 36,
+              ),
           ]),
         ),
         const SizedBox(width: 40),
@@ -235,16 +306,16 @@ class LotoTv extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               // Le tableau des 90 numéros, en ampoules
               Expanded(
-                child: _board(drawn, last),
+                child: _board(drawn, last, noel: noel),
               ),
               const SizedBox(width: 16),
               // Les dernières boules, la plus récente en haut
               Container(
                 width: 124,
                 padding: const EdgeInsets.fromLTRB(8, 16, 8, 18),
-                decoration: BoxDecoration(color: Pb.bg2.withValues(alpha: .8), borderRadius: BorderRadius.circular(24), border: Border.all(color: Pb.cardHi, width: 2)),
+                decoration: BoxDecoration(color: noel ? noelGreenDark.withValues(alpha: .7) : Pb.bg2.withValues(alpha: .8), borderRadius: BorderRadius.circular(24), border: Border.all(color: noel ? noelGold.withValues(alpha: .6) : Pb.cardHi, width: 2)),
                 child: Column(children: [
-                  Text('Dernières', style: Pb.t(22, weight: 600, color: Pb.muted)),
+                  Text('Dernières', style: Pb.t(22, weight: 600, color: noel ? noelMuted : Pb.muted)),
                   const SizedBox(height: 14),
                   for (var i = 0; i < recent.length; i++)
                     Padding(padding: const EdgeInsets.only(bottom: 14), child: LotoBall(n: recent[i], size: i == 0 ? 96 : 70)),
@@ -285,13 +356,13 @@ class LotoTv extends StatelessWidget {
       if (reveal) Positioned.fill(child: _Reveal(key: ValueKey('reveal-$last-${drawn.length}'), n: last, nick: nick)),
       // Pause : le tableau en grand, pour vérifier un carton
       if (paused) ...[
-        Positioned.fill(child: ColoredBox(color: Pb.bg.withValues(alpha: .85))),
-        Center(child: _pausePanel(drawn, last)),
+        Positioned.fill(child: ColoredBox(color: (noel ? noelGreenDark : Pb.bg).withValues(alpha: .85))),
+        Center(child: _pausePanel(drawn, last, noel)),
       ],
       // Cartons papier : quelqu'un a crié, on vérifie avec les numéros sortis
       if (check) ...[
-        Positioned.fill(child: ColoredBox(color: Pb.bg.withValues(alpha: .85))),
-        Center(child: _checkPanel(drawn, last, prize)),
+        Positioned.fill(child: ColoredBox(color: (noel ? noelGreenDark : Pb.bg).withValues(alpha: .85))),
+        Center(child: _checkPanel(drawn, last, prize, noel)),
       ],
       if (win && !paused) ...[
         Center(child: _winPanel(ev!)),
@@ -301,9 +372,10 @@ class LotoTv extends StatelessWidget {
   }
 
   // Pause et vérification d'un carton (cartons papier) : le tableau des 90 en grand
-  Widget _pausePanel(Set<int> drawn, int? last) => _bigBoard(
+  Widget _pausePanel(Set<int> drawn, int? last, bool noel) => _bigBoard(
         drawn,
         last,
+        noel: noel,
         head: [
           const Icon(Icons.pause_circle_filled_rounded, size: 130, color: Pb.yellow),
           Text('Pause', style: Pb.t(96, weight: 700)),
@@ -312,9 +384,10 @@ class LotoTv extends StatelessWidget {
         foot: 'L’hôte reprendra la partie',
       );
 
-  Widget _checkPanel(Set<int> drawn, int? last, Map? prize) => _bigBoard(
+  Widget _checkPanel(Set<int> drawn, int? last, Map? prize, bool noel) => _bigBoard(
         drawn,
         last,
+        noel: noel,
         head: [
           Text('📢', style: Pb.t(110)),
           if (prize != null) Text('« ${prize['title']} ! »', textAlign: TextAlign.center, style: Pb.t(60, weight: 700, color: Pb.yellow)),
@@ -323,7 +396,7 @@ class LotoTv extends StatelessWidget {
         foot: 'Compare le carton avec le tableau',
       );
 
-  Widget _bigBoard(Set<int> drawn, int? last, {required List<Widget> head, required String foot}) {
+  Widget _bigBoard(Set<int> drawn, int? last, {required List<Widget> head, required String foot, bool noel = false}) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(
         width: 400,
@@ -331,18 +404,18 @@ class LotoTv extends StatelessWidget {
           ...head,
           const SizedBox(height: 40),
           if (last != null) ...[
-            Text('Dernière boule', style: Pb.t(30, color: Pb.muted)),
+            Text('Dernière boule', style: Pb.t(30, color: noel ? noelMuted : Pb.muted)),
             const SizedBox(height: 14),
             LotoBall(n: last, size: 190),
             const SizedBox(height: 30),
           ],
           Text('${drawn.length} boule${drawn.length > 1 ? 's' : ''} sortie${drawn.length > 1 ? 's' : ''}', style: Pb.t(40, weight: 700)),
           const SizedBox(height: 8),
-          Text(foot, textAlign: TextAlign.center, style: Pb.t(28, color: Pb.muted)),
+          Text(foot, textAlign: TextAlign.center, style: Pb.t(28, color: noel ? noelMuted : Pb.muted)),
         ]),
       ),
       const SizedBox(width: 40),
-      SizedBox(width: 1120, child: _board(drawn, last, gap: 12, font: 42, pad: 26)),
+      SizedBox(width: 1120, child: _board(drawn, last, gap: 12, font: 42, pad: 26, noel: noel)),
     ]);
   }
 
@@ -455,7 +528,40 @@ class LotoTv extends StatelessWidget {
   }
 
   // Le tableau des 90 numéros, en ampoules
-  Widget _board(Set<int> drawn, int? last, {double gap = 9, double font = 30, double pad = 20}) {
+  Widget _board(Set<int> drawn, int? last, {double gap = 9, double font = 30, double pad = 20, bool noel = false}) {
+    final grid = Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var r = 0; r < 9; r++)
+          Padding(
+            padding: EdgeInsets.only(bottom: r < 8 ? gap : 0),
+            child: Row(children: [
+              for (var c = 0; c < 10; c++) ...[
+                if (c > 0) SizedBox(width: gap),
+                Expanded(child: AspectRatio(aspectRatio: 1, child: _boardCell(r * 10 + c + 1, drawn.contains(r * 10 + c + 1), r * 10 + c + 1 == last, font, noel))),
+              ],
+            ]),
+          ),
+      ]);
+    // Noël : panneau vert sapin, double filet doré
+    if (noel) {
+      return RepaintBoundary(child: Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: noelGreenDark,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: noelGold, width: 3),
+          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, 12))],
+        ),
+        child: Container(
+          padding: EdgeInsets.all(pad - 5),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [noelGreen, noelGreenDark]),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: noelGold.withValues(alpha: .5), width: 1.5),
+          ),
+          child: grid,
+        ),
+      ));
+    }
     return RepaintBoundary(child: Container(
       padding: EdgeInsets.all(pad),
       decoration: BoxDecoration(
@@ -464,34 +570,26 @@ class LotoTv extends StatelessWidget {
         border: Border.all(color: const Color(0xFF9B6A16), width: 4),
         boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, 12))],
       ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        for (var r = 0; r < 9; r++)
-          Padding(
-            padding: EdgeInsets.only(bottom: r < 8 ? gap : 0),
-            child: Row(children: [
-              for (var c = 0; c < 10; c++) ...[
-                if (c > 0) SizedBox(width: gap),
-                Expanded(child: AspectRatio(aspectRatio: 1, child: _boardCell(r * 10 + c + 1, drawn.contains(r * 10 + c + 1), r * 10 + c + 1 == last, font))),
-              ],
-            ]),
-          ),
-      ]),
+      child: grid,
     ));
   }
 
-  Widget _boardCell(int n, bool on, bool last, double font) {
+  Widget _boardCell(int n, bool on, bool last, double font, bool noel) {
     // Numéro sorti : la vraie boule posée dans son trou (couleur de sa dizaine, rond blanc) ;
     // pas encore sorti : un trou sombre avec le numéro en creux
     return LayoutBuilder(builder: (_, box) {
       final d = box.maxWidth;
+      // Noël : un simple rond cerclé d'or, numéro vert pâle
       final hole = Container(
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const RadialGradient(center: Alignment(.2, .35), colors: [Color(0xFF2A1C10), Color(0xFF120A04)]),
-          border: Border.all(color: const Color(0xFF3A2814), width: 1.5),
-        ),
-        child: Text('$n', style: Pb.t(font, weight: 700, color: const Color(0xFF6E5A43))),
+        decoration: noel
+            ? BoxDecoration(shape: BoxShape.circle, border: Border.all(color: noelGold.withValues(alpha: .45), width: 1.5))
+            : BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const RadialGradient(center: Alignment(.2, .35), colors: [Color(0xFF2A1C10), Color(0xFF120A04)]),
+                border: Border.all(color: const Color(0xFF3A2814), width: 1.5),
+              ),
+        child: Text('$n', style: Pb.t(font * (noel ? .92 : 1), weight: noel ? 600 : 700, color: noel ? const Color(0xFF9FB8A8) : const Color(0xFF6E5A43))),
       );
       return Stack(alignment: Alignment.center, children: [
         hole,
@@ -504,7 +602,7 @@ class LotoTv extends StatelessWidget {
               : Container(
                   key: const ValueKey('on'),
                   decoration: last
-                      ? BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.white.withValues(alpha: .8), blurRadius: d * .35, spreadRadius: d * .06)])
+                      ? BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: (noel ? noelGoldLight : Colors.white).withValues(alpha: .8), blurRadius: d * .35, spreadRadius: d * .06)])
                       : null,
                   child: LotoBall(n: n, size: d),
                 ),
@@ -582,13 +680,17 @@ class _LotoPlayState extends State<LotoPlay> {
       _ => _game(),
     };
     final paused = live['paused'] == true;
-    return PhoneGameFrame(
+    // Thème Noël : boules et cartons dorés sur le téléphone aussi
+    return LotoTheme(
+      noel: _isNoel(live),
+      child: PhoneGameFrame(
         stepKey: ph == 'podium' || ph == 'intro' || ph == 'choose' ? ph : 'game',
         skipLabel: ph == 'choose' ? 'Lancer sans attendre' : 'Boule suivante',
         hostActions: ph == 'draw' || ph == 'win'
             ? [(label: paused ? 'Reprendre' : 'Pause', icon: paused ? Icons.play_arrow_rounded : Icons.pause_rounded, msg: const {'t': 'game_pause'})]
             : const [],
-        isHost: widget.isHost, phase: ph, send: widget.send, child: body);
+        isHost: widget.isHost, phase: ph, send: widget.send, child: body),
+    );
   }
 
   // Cartons papier : les joueurs suivent la TV ; l'hôte arrête le tirage pour vérifier un gagnant
@@ -1029,4 +1131,64 @@ class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
       ),
     );
   }
+}
+
+/// Titre doré du thème Noël (Playfair Display italique, dégradé or)
+class NoelTitle extends StatelessWidget {
+  const NoelTitle({super.key, this.text = 'Grand Loto de Noël', this.size = 60});
+  final String text;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (r) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFFF1C4), noelGold, Color(0xFF9C7426)],
+          stops: [0, .6, 1],
+        ).createShader(r),
+        child: Text(text, style: TextStyle(fontFamily: 'Playfair', fontStyle: FontStyle.italic, fontWeight: FontWeight.w700, fontSize: size, height: 1.15, color: Colors.white)),
+      );
+}
+
+/// Fond du thème Noël sur la TV : vert sapin et étoiles dorées. Dessiné une fois (pas d'animation : les petites Android TV n'aiment pas ça).
+class _NoelBackdrop extends CustomPainter {
+  const _NoelBackdrop();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    canvas.drawRect(
+      r,
+      Paint()
+        ..shader = const RadialGradient(center: Alignment(-.2, -.3), radius: 1.1, colors: [Color(0xFF14503B), Color(0xFF0A2C20), Color(0xFF04140E)], stops: [0, .6, 1])
+            .createShader(r),
+    );
+    // Étoiles à 4 branches, toujours au même endroit
+    final rnd = math.Random(19);
+    final gold = Paint()..color = noelGoldLight;
+    for (var i = 0; i < 46; i++) {
+      final c = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
+      final s = 4 + rnd.nextDouble() * 8;
+      gold.color = noelGoldLight.withValues(alpha: .35 + rnd.nextDouble() * .55);
+      final t = s * .18;
+      canvas.drawPath(
+        Path()
+          ..moveTo(c.dx, c.dy - s)
+          ..lineTo(c.dx + t, c.dy - t)
+          ..lineTo(c.dx + s, c.dy)
+          ..lineTo(c.dx + t, c.dy + t)
+          ..lineTo(c.dx, c.dy + s)
+          ..lineTo(c.dx - t, c.dy + t)
+          ..lineTo(c.dx - s, c.dy)
+          ..lineTo(c.dx - t, c.dy - t)
+          ..close(),
+        gold,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _NoelBackdrop old) => false;
 }

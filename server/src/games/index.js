@@ -154,6 +154,7 @@ export const GAMES = [
       cartons: { label: 'Cartons chacun', values: LOTO.cartons, def: LOTO.defaultCartons },
       vitesse: { label: 'Vitesse', values: LOTO.speeds, def: LOTO.defaultSpeed },
       marquage: { label: 'Marquage', values: LOTO.marks, def: LOTO.defaultMarks },
+      theme: { label: 'Thème', values: LOTO.themes, def: LOTO.defaultTheme },
     } },
 ];
 

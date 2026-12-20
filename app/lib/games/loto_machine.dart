@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../theme.dart';
-import 'loto_ui.dart' show lotoBallColor;
+import 'loto_ui.dart' show LotoTheme, lotoBallColor;
 
 /// Le boulier du Loto en faux 3D : une sphère de verre cerclée de laiton, les
 /// boules qui roulent au fond, la soufflerie qui les fait voler quand une boule est tirée,
@@ -70,15 +70,26 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
     }
     _shown = widget.rolling == null ? widget.last : null;
     if (widget.rolling case final r?) _startRoll(r);
-    _makeAtlas().then((img) {
-      if (!mounted) {
+    _ticker = createTicker(_frame)..start();
+  }
+
+  bool? _noel; // thème Noël : boules métallisées, socle doré, étoile en haut
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final noel = LotoTheme.of(context);
+    if (noel == _noel) return;
+    _noel = noel;
+    _makeAtlas(noel).then((img) {
+      if (!mounted || _noel != noel) {
         img.dispose();
         return;
       }
+      _atlas?.dispose();
       _atlas = img;
       _tick.value++;
     });
-    _ticker = createTicker(_frame)..start();
   }
 
   @override
@@ -228,23 +239,30 @@ class _LotoMachineState extends State<LotoMachine> with SingleTickerProviderStat
   }
 
   // Les 90 boules dessinées une fois pour toutes (10 × 9 cases de 128 px)
-  static Future<ui.Image> _makeAtlas() {
+  static Future<ui.Image> _makeAtlas(bool noel) {
     final rec = ui.PictureRecorder();
     final c = Canvas(rec);
     for (var n = 1; n <= 90; n++) {
       final o = Offset(((n - 1) % 10) * _cell + _cell / 2, ((n - 1) ~/ 10) * _cell + _cell / 2);
-      final col = lotoBallColor(n);
+      final col = lotoBallColor(n, noel: noel);
       c.drawCircle(
         o,
         _sprite,
         Paint()
-          ..shader = RadialGradient(
-            center: const Alignment(-.35, -.45),
-            colors: [Color.lerp(col, Colors.white, .6)!, col, Color.lerp(col, Colors.black, .55)!],
-            stops: const [0, .5, 1],
-          ).createShader(Rect.fromCircle(center: o, radius: _sprite)),
+          ..shader = (noel
+                  ? RadialGradient(
+                      center: const Alignment(-.38, -.46),
+                      colors: [Colors.white, Color.lerp(col, Colors.white, .45)!, col, Color.lerp(col, Colors.black, .6)!],
+                      stops: const [0, .14, .5, 1],
+                    )
+                  : RadialGradient(
+                      center: const Alignment(-.35, -.45),
+                      colors: [Color.lerp(col, Colors.white, .6)!, col, Color.lerp(col, Colors.black, .55)!],
+                      stops: const [0, .5, 1],
+                    ))
+              .createShader(Rect.fromCircle(center: o, radius: _sprite)),
       );
-      c.drawCircle(o + const Offset(-2, -2), 30, Paint()..color = Colors.white);
+      c.drawCircle(o + const Offset(-2, -2), 30, Paint()..color = noel ? const Color(0xFFFFFAF0) : Colors.white);
       final tp = TextPainter(
         text: TextSpan(text: '$n', style: Pb.t(n > 9 ? 30 : 34, weight: 700, color: const Color(0xFF111111), height: 1)),
         textDirection: TextDirection.ltr,
@@ -298,15 +316,20 @@ class _MachinePainter extends CustomPainter {
 
     // Le socle en bois (épaisseur, dessus, filet de laiton)
     final top = Rect.fromCenter(center: baseC, width: baseW * 2, height: baseH * 2);
+    final noel = s._noel == true;
+    final side = noel ? const Color(0xFF7A5716) : const Color(0xFF3A1C0C);
     canvas.drawRRect(
       RRect.fromRectAndCorners(Rect.fromLTRB(top.left, baseC.dy, top.right, baseC.dy + 26), bottomLeft: const Radius.circular(30), bottomRight: const Radius.circular(30)),
-      Paint()..color = const Color(0xFF3A1C0C),
+      Paint()..color = side,
     );
-    canvas.drawOval(top.shift(const Offset(0, 26)), Paint()..color = const Color(0xFF3A1C0C));
+    canvas.drawOval(top.shift(const Offset(0, 26)), Paint()..color = side);
     canvas.drawOval(
       top,
       Paint()
-        ..shader = const RadialGradient(center: Alignment(-.2, -.4), radius: .9, colors: [Color(0xFF8A4A22), Color(0xFF5A2E14)]).createShader(top),
+        ..shader = (noel
+                ? const RadialGradient(center: Alignment(-.2, -.4), radius: .9, colors: [Color(0xFFF6DD94), Color(0xFFA77C2A)])
+                : const RadialGradient(center: Alignment(-.2, -.4), radius: .9, colors: [Color(0xFF8A4A22), Color(0xFF5A2E14)]))
+            .createShader(top),
     );
     canvas.drawOval(top, brassStroke..strokeWidth = 4);
 
@@ -429,6 +452,24 @@ class _MachinePainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: .22));
     // Chapeau en haut, bague du trou en bas
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, cy - rp * 1.02), width: rp * .26, height: rp * .1), const Radius.circular(6)), brass);
+    // Noël : une étoile dorée au sommet
+    if (noel) {
+      final c = Offset(cx, cy - rp * 1.02);
+      final star = Path();
+      for (var i = 0; i < 10; i++) {
+        final a = -math.pi / 2 + i * math.pi / 5;
+        final r = (i.isEven ? 1 : .42) * rp * .14;
+        final p = c + Offset(math.cos(a) * r, math.sin(a) * r);
+        i == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
+      }
+      star.close();
+      canvas.drawCircle(c, rp * .24, Paint()..shader = RadialGradient(colors: [const Color(0xFFFFE9A8).withValues(alpha: .4), const Color(0xFFFFE9A8).withValues(alpha: 0)]).createShader(Rect.fromCircle(center: c, radius: rp * .24)));
+      canvas.drawPath(star, Paint()..color = const Color(0xFFF3D58A));
+      canvas.drawPath(star, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0xFF9C7426));
+    }
     canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy + rp * .97), width: ballR * 3, height: ballR * .9), brassStroke..strokeWidth = 5);
   }
 
