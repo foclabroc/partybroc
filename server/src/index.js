@@ -226,7 +226,11 @@ async function findPerm(ws, code) {
   return perm;
 }
 
-// Un téléphone entre dans un salon permanent : jeton gardé par le téléphone, ou mot de passe
+// Un écran du salon est branché sur la même connexion (même box, même Wi-Fi) que ce téléphone
+const sameNetwork = (room, ws) => !!room && [...room.tvs].some((tv) => tv.ip === ws.ip);
+
+// Un téléphone entre dans un salon permanent : jeton gardé par le téléphone, mot de passe,
+// ou rien du tout s'il est sur le même Wi-Fi qu'un écran du salon (il est dans la maison)
 async function permJoin(ws, code, m) {
   const live = rooms.get(code);
   const back = live?.findByToken(m.token);
@@ -238,7 +242,7 @@ async function permJoin(ws, code, m) {
   const members = await db.members(code);
   if (members === null) return err(ws, 'Base de données injoignable, réessaie', 'no_db');
   let member = typeof m.mtoken === 'string' && m.mtoken ? members.find((x) => x.token_hash === sha(m.mtoken)) : null;
-  if (!member) {
+  if (!member && !sameNetwork(live, ws)) {
     if (typeof m.password !== 'string' || !m.password) return err(ws, 'Mot de passe du salon', 'need_pass');
     try {
       if (!(await passwordAccepted(ws, perm, m.password))) return err(ws, 'Mauvais mot de passe', 'bad_pass');
@@ -402,6 +406,17 @@ const handlers = {
     if (!target) return;
     room.removePlayer(target.pid);
     if (target.ws) { send(target.ws, { t: 'kicked' }); target.ws.ctx = {}; }
+    room.broadcast();
+  },
+
+  // L'hôte passe la main à un autre joueur connecté (jamais un robot)
+  host_set(ws, m) {
+    const { room, player: p } = ws.ctx;
+    if (!p || room.hostPid !== p.pid || m.pid === p.pid) return;
+    const target = room.players.get(m.pid);
+    if (!target || target.bot || !target.ws) return err(ws, 'Ce joueur ne peut pas être hôte', 'refused');
+    room.hostPid = target.pid;
+    console.log(`[salon] ${room.code} hôte : ${p.name} → ${target.name}`);
     room.broadcast();
   },
 
@@ -590,6 +605,7 @@ const handlers = {
       list.push({
         code: r.code,
         perm: r.perm,
+        ...(r.perm ? { local: sameNetwork(r, ws) } : {}), // même Wi-Fi qu'un écran : pas de mot de passe
         players: players.length,
         max: config.maxPlayers,
         host: host && host.connected ? { name: host.name, emoji: host.emoji, color: host.color } : null,

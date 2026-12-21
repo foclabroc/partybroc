@@ -168,19 +168,101 @@ class PartyBackground extends StatelessWidget {
       );
 }
 
-/// Logo texte « PartyBroc »
+/// Couleurs du style « Clair » (salon TV, écran pour rejoindre, salon des téléphones) :
+/// fond crème, encre violet foncé, couleurs franches (maquette « PartyBroc — nouvelle
+/// interface », variante C choisie par l'utilisateur). Les jeux gardent le fond de nuit.
+class Lt {
+  static const bg = Color(0xFFFFF7EC);
+  static const card = Colors.white;
+  static const beige = Color(0xFFF1E6D6);
+  static const line = Color(0xFFE9DDCB);
+  static const ink = Color(0xFF26213A);
+  static const muted = Color(0xFF6B6285);
+  static const pink = Color(0xFFDB2F6E);
+  static const pinkSoft = Color(0xFFFFE3EE);
+  static const blue = Color(0xFF3457E8);
+  static const blueSoft = Color(0xFFDCE3FF);
+  static const yellow = Color(0xFFFFC93C);
+  static const green = Color(0xFF1E9E57);
+  static const red = Color(0xFFD63C3C);
+
+  static TextStyle t(double size, {double weight = 500, Color color = ink, double? height}) => Pb.t(size, weight: weight, color: color, height: height);
+
+  /// Ombre douce des cartes blanches
+  static const shadow = [BoxShadow(color: Color(0x1426213A), blurRadius: 24, offset: Offset(0, 8))];
+
+  /// Couleur pâle derrière un avatar emoji (d'après la couleur du joueur)
+  static Color soft(Color c) => Color.lerp(c, Colors.white, .72)!;
+
+  static ThemeData theme() {
+    final base = ThemeData(
+      brightness: Brightness.light,
+      useMaterial3: true,
+      fontFamily: 'Fredoka',
+      scaffoldBackgroundColor: bg,
+      colorScheme: const ColorScheme.light(primary: pink, secondary: blue, surface: card, onPrimary: Colors.white, onSurface: ink, error: red),
+    );
+    return base.copyWith(
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFFFFFCF7),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: line, width: 2)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: line, width: 2)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: pink, width: 2)),
+        hintStyle: t(18, color: muted.withValues(alpha: .6)),
+        labelStyle: t(16, color: muted),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: pink,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: beige,
+          disabledForegroundColor: muted,
+          minimumSize: const Size.fromHeight(58),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          textStyle: t(20, weight: 700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: ink,
+          backgroundColor: card,
+          side: const BorderSide(color: line, width: 2),
+          minimumSize: const Size.fromHeight(50),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          textStyle: t(16, weight: 600),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: blue, textStyle: t(16, weight: 600))),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : muted),
+        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? pink : beige),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+      snackBarTheme: SnackBarThemeData(backgroundColor: ink, contentTextStyle: t(16, color: Colors.white), behavior: SnackBarBehavior.floating),
+      dividerColor: line,
+    );
+  }
+}
+
+/// Logo texte « PartyBroc » (light : sur fond clair)
 class PbLogo extends StatelessWidget {
-  const PbLogo({super.key, this.size = 40});
+  const PbLogo({super.key, this.size = 40, this.light = false});
   final double size;
+  final bool light;
 
   @override
   Widget build(BuildContext context) {
     return Text.rich(
       TextSpan(children: [
-        TextSpan(text: 'Party', style: Pb.t(size, weight: 700, color: Pb.text)),
-        TextSpan(text: 'Broc', style: Pb.t(size, weight: 700, color: Pb.pink)),
+        TextSpan(text: 'Party', style: Pb.t(size, weight: 700, color: light ? Lt.ink : Pb.text)),
+        TextSpan(text: 'Broc', style: Pb.t(size, weight: 700, color: light ? Lt.pink : Pb.pink)),
         TextSpan(text: ' 🎉', style: TextStyle(fontSize: size * .8)),
       ]),
     );
   }
 }
+
+/// Garde le thème de nuit (feuilles du bas et pages ouvertes depuis le salon clair)
+Widget pbDark(Widget child) => Theme(data: Pb.theme(), child: child);

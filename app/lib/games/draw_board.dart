@@ -28,6 +28,23 @@ class Stroke {
 class DrawBoard extends ChangeNotifier {
   static final instance = DrawBoard();
 
+  /// Duel de dessin : les deux dessins côte à côte (messages « draw » avec `b` = 0 ou 1)
+  static final duel = [DrawBoard(), DrawBoard()];
+
+  /// Message « draw » du serveur, envoyé au bon tableau
+  static void route(Map<String, dynamic> m) {
+    final b = (m['b'] as num?)?.toInt();
+    (b != null && (b == 0 || b == 1) ? duel[b] : instance).apply(m);
+  }
+
+  /// Même demande de resynchro pour tous les tableaux
+  static set syncAll(void Function() f) {
+    instance.requestSync = f;
+    for (final d in duel) {
+      d.requestSync = f;
+    }
+  }
+
   int turn = -1;
   final List<Stroke> strokes = [];
   // Change à chaque modification qui n'est pas « des points en plus au dernier trait »
@@ -171,15 +188,16 @@ class DrawPainter extends CustomPainter {
 
 /// Le dessin affiché (TV ou téléphone des devineurs)
 class DrawView extends StatelessWidget {
-  const DrawView({super.key, this.radius = 24});
+  const DrawView({super.key, this.radius = 24, this.board});
   final double radius;
+  final DrawBoard? board; // par défaut : le dessin unique (Dessin à deviner)
 
   @override
   Widget build(BuildContext context) => AspectRatio(
         aspectRatio: 1,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(radius),
-          child: RepaintBoundary(child: CustomPaint(painter: DrawPainter(DrawBoard.instance), size: Size.infinite)),
+          child: RepaintBoundary(child: CustomPaint(painter: DrawPainter(board ?? DrawBoard.instance), size: Size.infinite)),
         ),
       );
 }
@@ -187,7 +205,8 @@ class DrawView extends StatelessWidget {
 /// La zone de dessin du dessinateur : trace localement et envoie les points
 /// au serveur par petits paquets (toutes les 50 ms).
 class DrawPad extends StatefulWidget {
-  const DrawPad({super.key, required this.color, required this.width, required this.send});
+  const DrawPad({super.key, required this.color, required this.width, required this.send, this.board});
+  final DrawBoard? board;
   final int color;
   final int width;
   final void Function(Map<String, dynamic> m) send;
@@ -197,7 +216,7 @@ class DrawPad extends StatefulWidget {
 }
 
 class _DrawPadState extends State<DrawPad> {
-  final _board = DrawBoard.instance;
+  late final _board = widget.board ?? DrawBoard.instance;
   int _nextId = DateTime.now().millisecondsSinceEpoch % 1000000;
   Stroke? _cur;
   final List<int> _pending = [];

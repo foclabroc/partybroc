@@ -6,6 +6,7 @@ import { QuiDeNousGame, QDN } from './quidenous.js';
 import { DrolesGame, DRL } from './droles.js';
 import { ReflexesGame, RFX } from './reflexes.js';
 import { DessinGame, DSN } from './dessin.js';
+import { DuelGame, DUEL } from './duel.js';
 import { JustePrixGame, JP } from './justeprix.js';
 import { QuiAditGame, QAD } from './quiadit.js';
 import { CalculGame, CALC } from './calcul.js';
@@ -36,6 +37,9 @@ export const GAMES = [
   { id: 'dessin',    title: 'Dessin à deviner', emoji: '🎨', min: 3, cat: 'fun', ready: true, impl: DessinGame,
     pitch: 'Un joueur dessine sur son tel, les autres devinent.',
     options: { turns: { label: 'Tours chacun', values: DSN.turns, def: DSN.defaultTurns } } },
+  { id: 'duel',      title: 'Duel de dessin',   emoji: '✏️', min: 3, cat: 'fun', ready: true, impl: DuelGame,
+    pitch: 'Deux dessinateurs secrets, deux mots : le plus deviné gagne.',
+    options: { temps: { label: 'Temps', values: DUEL.times, def: DUEL.defaultTime } } },
   { id: 'quiz',      title: 'Quiz culture G',   emoji: '🧠', min: 1, cat: 'fun', ready: true, impl: QuizGame,
     pitch: 'Le plus rapide à trouver la bonne réponse marque.',
     options: { count: { label: 'Questions', values: QUIZ.counts, def: QUIZ.defaultCount } } },
@@ -151,6 +155,7 @@ export const GAMES = [
     pitch: 'La TV tire les boules : quine, double quine, carton plein !',
     options: {
       mode: { label: 'On joue avec', values: LOTO.modes, def: LOTO.defaultMode },
+      partie: { label: 'Partie', values: LOTO.parties, def: LOTO.defaultPartie },
       cartons: { label: 'Cartons chacun', values: LOTO.cartons, def: LOTO.defaultCartons },
       vitesse: { label: 'Vitesse', values: LOTO.speeds, def: LOTO.defaultSpeed },
       marquage: { label: 'Marquage', values: LOTO.marks, def: LOTO.defaultMarks },

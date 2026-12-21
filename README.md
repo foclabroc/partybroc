@@ -2,7 +2,7 @@
 
 Jeux de soirée à la maison : **la TV affiche, les téléphones jouent**.
 
-La TV ouvre un salon et affiche un QR code. Chaque invité le scanne avec son téléphone, choisit un pseudo et une photo (selfie, galerie ou emoji), et joue. Jusqu'à 15 joueurs, 30 jeux, rien à installer : tout marche dans le navigateur. Pour plus de confort, il existe aussi une appli Android pour la TV et une pour les téléphones.
+La TV ouvre un salon et affiche un QR code. Chaque invité le scanne avec son téléphone, choisit un pseudo et une photo (selfie, galerie ou emoji), et joue. Jusqu'à 15 joueurs, 31 jeux, rien à installer : tout marche dans le navigateur. Pour plus de confort, il existe aussi une appli Android pour la TV et une pour les téléphones.
 
 ![Le salon : la TV (à gauche) et le téléphone de l'hôte (à droite)](docs/captures/salon.jpg)
 
@@ -10,7 +10,7 @@ La TV ouvre un salon et affiche un QR code. Chaque invité le scanne avec son t�
 
 - [Comment se passe une soirée](#comment-se-passe-une-soirée)
 - [Captures d'écran](#captures-décran)
-- [Les 30 jeux](#les-30-jeux)
+- [Les 31 jeux](#les-31-jeux)
 - [Fonctions](#fonctions)
 - [Installation](#installation)
 - [Fonctionnement technique](#fonctionnement-technique)
@@ -44,7 +44,7 @@ Chaque image montre l'écran de la TV (à gauche) et un téléphone de joueur (�
 | **Jeu de l'oie** : oies, pont, puits, prison… et des cases Défi avec une question | |
 | ![Jeu de l'oie](docs/captures/oie.jpg) | |
 
-## Les 30 jeux
+## Les 31 jeux
 
 Le choix des jeux est rangé en deux onglets.
 
@@ -66,11 +66,12 @@ Ils se jouent aussi avec des **robots** (Facile ou Malin) quand il manque des jo
 | 🂫 | Le Pouilleux | Faire des paires et ne pas finir avec le valet de pique |
 | 💩 | Le tas de merde | Jeu de rapidité : un carré, et tout le monde tape |
 
-### 🎉 Jeux fun (19)
+### 🎉 Jeux fun (20)
 
 | | Jeu | En bref |
 |---|---|---|
 | 🎨 | Dessin à deviner | Un joueur dessine sur son téléphone, le dessin apparaît en direct sur la TV (220 mots) |
+| ✏️ | Duel de dessin | Deux dessinateurs secrets, deux mots différents, côte à côte sur la TV : le plus deviné gagne |
 | 🧠 | Quiz culture G | 613 questions dans 10 catégories |
 | 👀 | Qui de nous ? | « Qui est le plus susceptible de… ? », votes anonymes (80 questions) |
 | ⚡ | Course de réflexes | 8 épreuves éclair : feu vert, taps, couleurs, cibles, flèches… |

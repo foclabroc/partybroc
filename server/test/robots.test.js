@@ -66,7 +66,7 @@ try {
     ['oie', ['malin', 'facile', 'malin'], {}],
     ['yams', ['malin', 'facile'], {}],
     ['pioche', ['malin', 'facile', 'malin'], { cards: 5 }],
-    ['loto', ['malin', 'facile'], { vitesse: 'Rapide', marquage: 'À la main' }],
+    ['loto', ['malin', 'facile'], { mode: 'Téléphones', vitesse: 'Rapide', marquage: 'À la main' }],
   ]) {
     const { results, ms } = await playAlone(game, levels, opts);
     assert.equal(results.length, levels.length);

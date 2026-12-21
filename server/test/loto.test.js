@@ -18,6 +18,21 @@ function offline(names = ['a', 'b'], opts = {}) {
 }
 
 try {
+  {
+    // Variante « Carton plein » : un seul prix ; « Je répète » de l'hôte seulement
+    const g = offline(['a', 'b'], { partie: 'Carton plein', mode: 'Cartons papier' });
+    assert.equal(g.prizes.length, 1);
+    assert.equal(g.prize.id, 'plein');
+    assert.equal(g.publicState().partie, 'plein');
+    g.drawn = [5];
+    g.onMessage({ pid: 'b' }, { t: 'loto_repeat' });
+    assert.equal(g.publicState().repeat, 0);
+    g.onMessage({ pid: 'a' }, { t: 'loto_repeat' });
+    g.onMessage({ pid: 'a' }, { t: 'loto_repeat' });
+    assert.equal(g.publicState().repeat, 1, 'une seule fois par 2 s');
+    assert.equal(offline(['a']).prizes.length, 3);
+    console.log('  ✔ Variante « Carton plein » et « Je répète »');
+  }
   assert.equal(CARTONS.length, SERIES);
   assert.equal(new Set(CARTONS.map((c) => JSON.stringify(c))).size, SERIES, 'tous différents');
   for (const g of CARTONS) {
@@ -161,6 +176,7 @@ try {
   }
   cl[0].send({ t: 'select_game', game: 'loto' });
   await new Promise((r) => setTimeout(r, 100));
+  cl[0].send({ t: 'game_option', key: 'mode', value: 'Téléphones' });
   cl[0].send({ t: 'game_option', key: 'marquage', value: 'Automatique' });
   cl[0].send({ t: 'game_option', key: 'vitesse', value: 'Rapide' });
   await new Promise((r) => setTimeout(r, 100));

@@ -34,6 +34,22 @@ try {
   const r = await tv.room((r) => r.game?.phase === 'podium');
   assert.equal(r.room.board, false);
   step('Lancer un jeu cache le classement ; pas de classement pendant une partie');
+  // ---- l'hôte passe la main ----
+  a.send({ t: 'game_msg', m: { t: 'game_skip' } });
+  const bpid = (await tv.room((r) => !r.game)).room.players.find((p) => p.name === 'Ben').pid;
+  b.send({ t: 'host_set', pid: bpid }); // pas l'hôte : ignoré
+  a.send({ t: 'bot_add', level: 'facile' });
+  const bot = (await tv.room((r) => r.players.length === 3)).room.players.find((p) => p.bot);
+  a.send({ t: 'host_set', pid: bot.pid });
+  assert.equal((await a.wait('error')).code, 'refused');
+  a.send({ t: 'host_set', pid: bpid });
+  const rb = (await tv.room((r) => r.hostPid === bpid)).room;
+  assert.equal(rb.hostPid, bpid);
+  a.send({ t: 'select_game', game: 'quiz' }); // Ana n'est plus l'hôte : ignoré
+  await sleep(200);
+  b.send({ t: 'select_game', game: 'calcul' });
+  await tv.room((r) => r.selectedGame === 'calcul');
+  step('L’hôte nomme un autre joueur hôte (pas un robot), il perd la main');
   for (const x of [tv, a, b]) x.close();
   console.log(`\n${ok} étapes OK`);
 } catch (e) {

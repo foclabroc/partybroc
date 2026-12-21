@@ -160,7 +160,8 @@ class VoiceDirector {
 
     final id = live['id'] as String? ?? '';
     final phase = live['phase'] as String? ?? '';
-    final key = '$id-${live['index'] ?? ''}-${live['turn'] ?? ''}-$phase';
+    // repeat : « Je répète » de l'hôte au Loto (la dernière boule est redite)
+    final key = '$id-${live['index'] ?? ''}-${live['turn'] ?? ''}-$phase-${live['repeat'] ?? ''}';
     if (key == _key) return;
     _key = key;
     final text = _line(room, live, id, phase, name);
@@ -207,6 +208,17 @@ class VoiceDirector {
       case 'droles':
         if (phase == 'write') return s('prompt');
         if (phase == 'vote') return 'Votez pour la réponse la plus drôle !';
+      case 'duel':
+        if (phase == 'ready') return 'Duel ${(live['index'] as num? ?? 0).toInt() + 1} ! Qui dessine ? Mystère !';
+        if (phase == 'draw') return 'À vos crayons !';
+        if (phase == 'reveal') {
+          final d = list('drawers');
+          final w = list('words');
+          if (d.length < 2 || w.length < 2) return null;
+          final win = (live['winner'] as num?)?.toInt();
+          final res = win == null ? 'Égalité !' : '${name(d[win])} gagne le duel !';
+          return 'Joueur 1, c’était ${name(d[0])}, avec ${w[0]}. Joueur 2, c’était ${name(d[1])}, avec ${w[1]}. $res';
+        }
       case 'dessin':
         if (phase == 'draw') return '${name(live['drawer'])} dessine !';
         if (phase == 'reveal') return 'C’était : ${s('word')}';

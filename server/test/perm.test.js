@@ -39,7 +39,7 @@ try {
   step('Créé depuis la TV : nom en lettres (accents enlevés), mot de passe chiffré, nom unique');
 
   // ---- téléphones ----
-  const a = await client(PORT);
+  const a = await client(PORT, '10.0.0.2');
   a.send({ t: 'join', code: NAME, name: 'Mamie', emoji: '👵', color: 2, photo: '' });
   assert.equal((await a.wait('error')).code, 'need_pass');
   a.send({ t: 'join', code: NAME, password: 'faux', name: 'Mamie', emoji: '👵', color: 2, photo: '' });
@@ -47,7 +47,7 @@ try {
   a.send({ t: 'join', code: NAME.toLowerCase(), password: 'mamie59', name: 'Mamie', emoji: '👵', color: 2, photo: '' });
   const ja = await a.wait('joined');
   assert.ok(ja.mtoken && ja.perm);
-  const b = await client(PORT);
+  const b = await client(PORT, '10.0.0.2');
   b.send({ t: 'join', code: NAME, password: 'mamie59', name: 'Papy', emoji: '👴', color: 4, photo: '' });
   const jb = await b.wait('joined');
   const r0 = await R(tv, (r) => r.players.length === 2);
@@ -108,13 +108,13 @@ try {
   step('Après redémarrage : écran revenu avec sa clé, joueur revenu avec son jeton, score du jour affiché, total 1 234 gardé');
 
   // Papy change de téléphone (pas de jeton) : mot de passe + même pseudo = même joueur
-  const b2 = await client(PORT);
+  const b2 = await client(PORT, '10.0.0.3');
   b2.send({ t: 'join', code: NAME, password: 'mamie59', name: 'papy', emoji: '👴', color: 4, photo: '' });
   const jb2 = await b2.wait('joined');
   assert.equal(jb2.pid, jb.pid);
   assert.notEqual(jb2.mtoken, undefined);
   // et l'ancien jeton de Papy ne marche plus
-  const b3 = await client(PORT);
+  const b3 = await client(PORT, '10.0.0.3');
   b3.send({ t: 'join', code: NAME, mtoken: jb.mtoken, name: 'Autre', emoji: '🙂', color: 0, photo: '' });
   assert.equal((await b3.wait('error')).code, 'need_pass');
   step('Nouveau téléphone : retrouvé à son pseudo avec le mot de passe, ancien jeton remplacé');
@@ -126,7 +126,7 @@ try {
   step('En base : pseudo, emoji, couleur, score ; aucune photo');
 
   // ---- trop d'essais ratés : bloqué, même avec le bon mot de passe ----
-  const bad = await client(PORT);
+  const bad = await client(PORT, '10.0.0.9');
   for (let i = 0; i < 8; i++) {
     bad.send({ t: 'join', code: NAME, password: 'x' + i, name: 'Pirate', emoji: '🙂', color: 0, photo: '' });
     await bad.wait('error');
@@ -134,6 +134,21 @@ try {
   bad.send({ t: 'join', code: NAME, password: 'mamie59', name: 'Pirate', emoji: '🙂', color: 0, photo: '' });
   assert.equal((await bad.wait('error')).code, 'blocked');
   step('8 mauvais mots de passe : bloqué un quart d\'heure');
+
+  // ---- même Wi-Fi qu'un écran du salon : pas de mot de passe ----
+  const home = await client(PORT); // même adresse que l'écran tvB
+  home.send({ t: 'rooms_nearby' });
+  const near = (await home.wait('rooms_nearby')).rooms.find((r) => r.code === NAME);
+  assert.equal(near.local, true);
+  const remote = await client(PORT, '10.0.0.4');
+  remote.send({ t: 'rooms_nearby' });
+  assert.equal((await remote.wait('rooms_nearby')).rooms.find((r) => r.code === NAME).local, false);
+  remote.send({ t: 'join', code: NAME, name: 'Tonton', emoji: '🙂', color: 1, photo: '' });
+  assert.equal((await remote.wait('error')).code, 'need_pass');
+  home.send({ t: 'join', code: NAME, name: 'Tata', emoji: '🙂', color: 1, photo: '' });
+  const jh = await home.wait('joined');
+  assert.ok(jh.mtoken);
+  step('Même Wi-Fi qu\'un écran du salon : entrée sans mot de passe (à distance : toujours demandé)');
 
   // ---- un salon permanent n'est pas fermé par « Nouveau salon » ----
   tvB.send({ t: 'tv_new' });

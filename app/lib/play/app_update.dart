@@ -36,17 +36,17 @@ class _PhoneUpdateBannerState extends State<PhoneUpdateBanner> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Material(
-        color: Pb.pink,
+        color: Lt.pink,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => showDialog<void>(context: context, barrierDismissible: false, builder: (_) => _UpdateDialog(update: u)),
+          onTap: () => showDialog<void>(context: context, barrierDismissible: false, builder: (_) => pbDark(_UpdateDialog(update: u))),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(children: [
               const Icon(Icons.system_update_rounded, color: Colors.white),
               const SizedBox(width: 10),
-              Expanded(child: Text('Nouvelle version ${u.versionName} : touche pour l’installer', style: Pb.t(16, weight: 600))),
+              Expanded(child: Text('Nouvelle version ${u.versionName} : touche pour l’installer', style: Pb.t(16, weight: 600, color: Colors.white))),
             ]),
           ),
         ),

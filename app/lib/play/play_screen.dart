@@ -14,6 +14,7 @@ import '../games/meninges_ui.dart';
 import '../games/rebus_ui.dart';
 import '../games/expressions_ui.dart';
 import '../games/dessin_ui.dart';
+import '../games/duel_ui.dart';
 import '../games/justeprix_ui.dart';
 import '../games/memoire_ui.dart';
 import '../games/preferences_ui.dart';
@@ -102,7 +103,7 @@ class _PlayScreenState extends State<PlayScreen> {
     super.initState();
     _sock = PbSocket(onOpen: _onOpen);
     _sub = _sock.messages.listen(_onMessage);
-    DrawBoard.instance.requestSync = () => _sock.send({'t': 'game_msg', 'm': {'t': 'drw_sync'}});
+    DrawBoard.syncAll = () => _sock.send({'t': 'game_msg', 'm': {'t': 'drw_sync'}});
     _life = AppLifecycleListener(onResume: _sock.kick);
     _nearbyTimer = Timer.periodic(const Duration(seconds: 4), (_) => _askNearby());
     _init();
@@ -141,6 +142,10 @@ class _PlayScreenState extends State<PlayScreen> {
 
   static String _cleanCode(String s) => s.trim().toUpperCase().replaceAll(RegExp('[^A-Z]'), '');
   static bool _isPerm(String code) => code.length >= 5;
+
+  // Salon permanent dont un écran est sur le même Wi-Fi : le serveur ne demande pas le mot de passe
+  bool _isLocal(String code) => _nearby?.any((r) => r['code'] == code && r['local'] == true) ?? false;
+  bool _needPass(String code) => _isPerm(code) && !_isLocal(code);
 
   // Salons permanents où ce téléphone est déjà entré (jeton gardé)
   List<String> _myPermCodes() =>
@@ -221,7 +226,9 @@ class _PlayScreenState extends State<PlayScreen> {
         // Blind test : l'extrait aussi sur le téléphone des joueurs à distance
         BtAudio.instance.onRoom(m['room'] as Map<String, dynamic>, enabled: _room!.perm && _phoneSfx);
       case 'draw':
-        DrawBoard.instance.apply(m);
+        DrawBoard.route(m);
+      case 'duel_found' || 'duel_miss':
+        DuelLive.event.value = m;
       case 'mng_q':
         MngLive.q.value = m;
       case 'scr_preview':
@@ -277,7 +284,7 @@ class _PlayScreenState extends State<PlayScreen> {
     if (code.length < 4 || code.length > 12) {
       return setState(() => _formError = 'Le code fait 4 lettres (il est affiché sur la TV), ou c’est le nom d’un salon permanent');
     }
-    if (_isPerm(code) && _pw.text.isEmpty && _mtoken(code) == null) return setState(() => _formError = 'Mot de passe du salon');
+    if (_needPass(code) && _pw.text.isEmpty && _mtoken(code) == null) return setState(() => _formError = 'Mot de passe du salon');
     if (_profile.name.trim().isEmpty) return setState(() => _formError = 'Choisis un pseudo');
     FocusScope.of(context).unfocus();
     await _profile.save(_prefs!);
@@ -299,9 +306,9 @@ class _PlayScreenState extends State<PlayScreen> {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Pb.bg2,
+      backgroundColor: Lt.bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (ctx) => _ProfileSheet(draft: draft),
+      builder: (ctx) => Theme(data: _lightTheme, child: _ProfileSheet(draft: draft)),
     );
     if (ok != true) return;
     _profile = draft;
@@ -313,14 +320,17 @@ class _PlayScreenState extends State<PlayScreen> {
   Future<void> _leave() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Pb.bg2,
-        title: Text('Quitter le salon ?', style: Pb.t(22, weight: 600)),
-        content: Text('Tu pourras revenir avec le code.', style: Pb.t(17, color: Pb.muted)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Rester')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Quitter')),
-        ],
+      builder: (ctx) => Theme(
+        data: _lightTheme,
+        child: AlertDialog(
+          backgroundColor: Lt.card,
+          title: Text('Quitter le salon ?', style: Lt.t(22, weight: 600)),
+          content: Text('Tu pourras revenir avec le code.', style: Lt.t(17, color: Lt.muted)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Rester')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Quitter', style: Lt.t(16, weight: 600, color: Lt.red))),
+          ],
+        ),
       ),
     );
     if (ok == true) _sock.send({'t': 'leave'});
@@ -338,26 +348,46 @@ class _PlayScreenState extends State<PlayScreen> {
     super.dispose();
   }
 
+  // Formulaire et salon en style « Clair » (fond crème), les jeux gardent le fond de nuit
+  static final _lightTheme = Lt.theme();
+  static final _darkTheme = Pb.theme();
+
+  bool get _light {
+    if (_step != _Step.lobby) return true;
+    final r = _room;
+    if (r == null) return true;
+    if (r.live != null) return false;
+    return r.soiree == null || r.soiree!.step == 'game';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final light = _light;
     return Scaffold(
-      body: PartyBackground(
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Column(children: [
-                Expanded(
-                  child: Stack(children: [
-                    Positioned.fill(child: _body()),
-                    Positioned(top: 8, left: 0, right: 0, child: Center(child: _NetPill(state: _sock.state))),
+      backgroundColor: light ? Lt.bg : Pb.bg,
+      body: Stack(children: [
+        Positioned.fill(child: light ? const ColoredBox(color: Lt.bg) : const PartyBackground(child: SizedBox.shrink())),
+        Positioned.fill(
+          child: Theme(
+            data: light ? _lightTheme : _darkTheme,
+            child: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(children: [
+                    Expanded(
+                      child: Stack(children: [
+                        Positioned.fill(child: _body()),
+                        Positioned(top: 8, left: 0, right: 0, child: Center(child: _NetPill(state: _sock.state))),
+                      ]),
+                    ),
                   ]),
                 ),
-              ]),
+              ),
             ),
           ),
         ),
-      ),
+      ]),
     );
   }
 
@@ -368,9 +398,9 @@ class _PlayScreenState extends State<PlayScreen> {
       case _Step.joining:
         return Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const CircularProgressIndicator(color: Pb.pink),
+            const CircularProgressIndicator(color: Lt.pink),
             const SizedBox(height: 18),
-            Text('Connexion au salon…', style: Pb.t(20, color: Pb.muted)),
+            Text('Connexion au salon…', style: Lt.t(20, color: Lt.muted)),
             const SizedBox(height: 30),
             TextButton(onPressed: () => _backToForm(null), child: const Text('Annuler')),
           ]),
@@ -379,7 +409,7 @@ class _PlayScreenState extends State<PlayScreen> {
         return _form();
       case _Step.lobby:
         final room = _room;
-        if (room == null) return const Center(child: CircularProgressIndicator(color: Pb.pink));
+        if (room == null) return const Center(child: CircularProgressIndicator(color: Lt.pink));
         final live = room.live;
         // Soirée enchaînée : entracte (classement) et podium final
         if (live == null && room.soiree != null && room.soiree!.step != 'game') {
@@ -420,7 +450,7 @@ class _PlayScreenState extends State<PlayScreen> {
       isScrollControlled: true,
       backgroundColor: Pb.bg2,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (_) => SafeArea(
+      builder: (_) => pbDark(SafeArea(
         child: SizedBox(
           height: MediaQuery.sizeOf(context).height * .75,
           child: SingleChildScrollView(
@@ -433,7 +463,7 @@ class _PlayScreenState extends State<PlayScreen> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 
@@ -542,6 +572,8 @@ class _PlayScreenState extends State<PlayScreen> {
         return RfxPlay(room: room, live: live!, you: _you, isHost: host, send: _sock.send);
       case 'dessin':
         return DsnPlay(room: room, live: live!, you: _you, isHost: host, send: _sock.send);
+      case 'duel':
+        return DuelPlay(room: room, live: live!, you: _you, isHost: host, send: _sock.send);
       case 'justeprix':
         return JpPlay(room: room, live: live!, you: _you, isHost: host, send: _sock.send);
       case 'quiadit':
@@ -597,82 +629,115 @@ class _PlayScreenState extends State<PlayScreen> {
   }
 
   Widget _form() {
+    const onBlue = Color(0xFFDCE3FF);
+    final code = _cleanCode(_code.text);
+    final white = InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Lt.yellow, width: 3)),
+      hintStyle: Lt.t(20, color: Lt.muted.withValues(alpha: .5)),
+      labelStyle: Lt.t(16, color: Lt.muted),
+    );
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 40, 22, 30),
+      padding: const EdgeInsets.fromLTRB(18, 34, 18, 30),
       children: [
         const PhoneUpdateBanner(),
-        const Center(child: PbLogo(size: 38)),
-        const SizedBox(height: 26),
-        _NearbyRooms(
-          rooms: _nearby,
-          myPerm: _myPermCodes(),
-          onPick: (code) {
-            setState(() => _code.text = code);
-            _join();
-          },
+        const Center(child: PbLogo(size: 38, light: true)),
+        const SizedBox(height: 22),
+        // ---- Le code de la TV (carte bleue) ----
+        Container(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+          decoration: BoxDecoration(color: Lt.blue, borderRadius: BorderRadius.circular(26), boxShadow: Lt.shadow),
+          child: Theme(
+            data: Theme.of(context).copyWith(inputDecorationTheme: white),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Le code de la TV', style: Lt.t(20, weight: 700, color: Colors.white)),
+              Text('ou le nom du salon permanent', style: Lt.t(14, color: onBlue)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _code,
+                maxLength: 12,
+                onChanged: (_) => setState(() {}),
+                textAlign: TextAlign.center,
+                textCapitalization: TextCapitalization.characters,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp('[a-zA-Z]')),
+                  TextInputFormatter.withFunction((o, n) => n.copyWith(text: n.text.toUpperCase())),
+                ],
+                style: Lt.t(_code.text.length > 6 ? 30 : 40, weight: 700)
+                    .copyWith(letterSpacing: _code.text.length > 6 ? 4 : 16),
+                decoration: const InputDecoration(hintText: 'ABCD', counterText: '', fillColor: Lt.yellow),
+              ),
+              // Appli téléphone : scanner le QR de la TV au lieu de taper le code
+              if (isPhoneApp) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: .14),
+                    foregroundColor: Colors.white,
+                    side: BorderSide(color: Colors.white.withValues(alpha: .5), width: 2),
+                  ),
+                  onPressed: () async {
+                    final code = await scanRoomCode(context);
+                    if (code == null || !mounted) return;
+                    setState(() => _code.text = code);
+                  },
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  label: const Text('Scanner le QR de la TV'),
+                ),
+              ],
+              // Salon permanent : mot de passe (sauf si ce téléphone y est déjà venu)
+              if (_needPass(code)) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _pw,
+                  obscureText: true,
+                  style: Lt.t(20),
+                  decoration: const InputDecoration(labelText: 'Mot de passe du salon 🔒'),
+                ),
+                if (_mtoken(code) != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('✓ Tu es déjà venu ici : pas besoin du mot de passe', style: Lt.t(14, weight: 600, color: Colors.white)),
+                  ),
+              ],
+              _NearbyRooms(
+                rooms: _nearby,
+                myPerm: _myPermCodes(),
+                onPick: (code) {
+                  setState(() => _code.text = code);
+                  _join();
+                },
+              ),
+            ]),
+          ),
         ),
-        Text('Code affiché sur la TV (ou nom du salon permanent)', style: Pb.t(16, weight: 600, color: Pb.muted)),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _code,
-          maxLength: 12,
-          onChanged: (_) => setState(() {}),
-          textAlign: TextAlign.center,
-          textCapitalization: TextCapitalization.characters,
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp('[a-zA-Z]')),
-            TextInputFormatter.withFunction((o, n) => n.copyWith(text: n.text.toUpperCase())),
-          ],
-          style: Pb.t(_code.text.length > 6 ? 30 : 40, weight: 700, color: Pb.yellow)
-              .copyWith(letterSpacing: _code.text.length > 6 ? 4 : 14),
-          decoration: const InputDecoration(hintText: 'ABCD', counterText: ''),
-        ),
-        // Appli téléphone : scanner le QR de la TV au lieu de taper le code
-        if (isPhoneApp) ...[
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () async {
-              final code = await scanRoomCode(context);
-              if (code == null || !mounted) return;
-              setState(() => _code.text = code);
+        const SizedBox(height: 14),
+        // ---- Profil (carte blanche) ----
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Lt.card, borderRadius: BorderRadius.circular(26), boxShadow: Lt.shadow),
+          child: ProfileEditor(
+            profile: _profile,
+            onChanged: () {
+              setState(() {});
+              if (_prefs != null) _profile.save(_prefs!);
             },
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            label: const Text('Scanner le QR de la TV'),
           ),
-        ],
-        // Salon permanent : mot de passe (sauf si ce téléphone y est déjà venu)
-        if (_isPerm(_cleanCode(_code.text))) ...[
-          const SizedBox(height: 14),
-          TextField(
-            controller: _pw,
-            obscureText: true,
-            style: Pb.t(20),
-            decoration: InputDecoration(
-              labelText: 'Mot de passe du salon 🔒',
-              helperText: _mtoken(_cleanCode(_code.text)) != null ? 'Tu es déjà venu ici : pas besoin du mot de passe' : null,
-              helperStyle: Pb.t(14, color: Pb.green),
-            ),
-          ),
-        ],
-        const SizedBox(height: 24),
-        ProfileEditor(
-          profile: _profile,
-          onChanged: () {
-            setState(() {});
-            if (_prefs != null) _profile.save(_prefs!);
-          },
         ),
         if (_formError != null) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: Pb.red.withValues(alpha: .18), borderRadius: BorderRadius.circular(14)),
-            child: Text(_formError!, style: Pb.t(16, color: const Color(0xFFFFB3B3))),
+            decoration: BoxDecoration(color: const Color(0xFFFFE1E1), borderRadius: BorderRadius.circular(14)),
+            child: Text(_formError!, style: Lt.t(16, weight: 600, color: Lt.red)),
           ),
         ],
-        const SizedBox(height: 24),
-        FilledButton(onPressed: _join, child: const Text("C'est parti !")),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
+        SizedBox(height: 62, child: FilledButton(onPressed: _join, child: Text("C'est parti !", style: Lt.t(22, weight: 700, color: Colors.white)))),
+        const SizedBox(height: 10),
         const Center(child: HomeIconButton()),
       ],
     );
@@ -696,7 +761,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Mon profil', textAlign: TextAlign.center, style: Pb.t(24, weight: 700)),
+            Text('Mon profil', textAlign: TextAlign.center, style: Lt.t(24, weight: 700)),
             const SizedBox(height: 18),
             ProfileEditor(profile: widget.draft, onChanged: () => setState(() {})),
             const SizedBox(height: 22),
@@ -743,106 +808,106 @@ class _LobbyView extends StatelessWidget {
     final isHost = myPid != null && room.hostPid == myPid;
     final game = room.game;
 
-    Widget option(MapEntry<String, GameOption> e) => LayoutBuilder(
-        builder: (context, box) => _manyValues(e.value) || !_chipsFit(context, e.value, box.maxWidth)
-        ? _OptionDropdown(label: e.value.label, values: e.value.values, value: room.options[e.key] ?? e.value.def,
-            onChanged: (v) => send({'t': 'game_option', 'key': e.key, 'value': v}))
-        : Row(children: [
-            Text(e.value.label, style: Pb.t(16, weight: 600, color: Pb.muted)),
-            const Spacer(),
-            for (final v in e.value.values)
-              Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: ChoiceChip(
-                  label: Text('$v', style: Pb.t(15, weight: 600)),
-                  selected: room.options[e.key] == v,
-                  showCheckmark: false,
-                  selectedColor: Pb.cyan,
-                  labelStyle: TextStyle(color: room.options[e.key] == v ? Pb.bg : Pb.text),
-                  backgroundColor: Pb.bg2,
-                  side: BorderSide.none,
-                  onSelected: (_) => send({'t': 'game_option', 'key': e.key, 'value': v}),
-                ),
-              ),
-          ]));
-
     Widget switchTile(String title, bool value, ValueChanged<bool> onChanged, {String? subtitle}) => SwitchListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 4),
           dense: true,
           value: value,
-          activeThumbColor: Pb.pink,
           onChanged: onChanged,
-          title: Text(title, style: Pb.t(15, weight: 600)),
-          subtitle: subtitle == null ? null : Text(subtitle, style: Pb.t(13, color: Pb.muted)),
+          title: Text(title, style: Lt.t(15, weight: 600)),
+          subtitle: subtitle == null ? null : Text(subtitle, style: Lt.t(13, color: Lt.muted)),
         );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 28, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 26, 16, 24),
       children: [
         const PhoneUpdateBanner(),
-        // ---- Moi (compact) ----
+        // ---- Moi ----
         if (me != null)
           Row(children: [
-            PbAvatar(size: 48, emoji: me.emoji, color: me.color, photoPath: me.photo),
+            PbAvatar(size: 54, emoji: me.emoji, color: me.color, photoPath: me.photo, light: true),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(me.name, style: Pb.t(20, weight: 700), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(isHost ? '👑 Hôte · salon ${room.code}' : 'Salon ${room.code}', style: Pb.t(14, color: Pb.muted)),
+                Text(me.name, style: Lt.t(22, weight: 700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(isHost ? 'Hôte · salon ${room.code}' : 'Salon ${room.code}',
+                    style: Lt.t(15, weight: 600, color: isHost ? Lt.pink : Lt.muted)),
               ]),
             ),
-            IconButton.filledTonal(
+            IconButton(
               onPressed: onEdit,
-              style: IconButton.styleFrom(backgroundColor: Pb.card),
-              icon: const Icon(Icons.edit_rounded, color: Pb.muted, size: 20),
+              style: IconButton.styleFrom(backgroundColor: Lt.beige),
+              icon: const Icon(Icons.edit_rounded, color: Lt.ink, size: 20),
               tooltip: 'Modifier mon profil',
             ),
           ]),
         if (!room.tvConnected && !room.perm) ...[
           const SizedBox(height: 10),
-          Text('📺 La TV n’est plus connectée au salon', textAlign: TextAlign.center, style: Pb.t(15, color: Pb.yellow)),
+          Text('📺 La TV n’est plus connectée au salon', textAlign: TextAlign.center, style: Lt.t(15, weight: 600, color: Lt.red)),
         ],
         const SizedBox(height: 16),
 
-        // ---- Jeu : toujours ouvert ----
+        // ---- Jeu ----
         if (isHost) ...[
-          _GamePicker(room: room, send: send),
-          if (game != null && game.options.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
-              decoration: BoxDecoration(color: Pb.card, borderRadius: BorderRadius.circular(18)),
+          _LtCard(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            child: Row(children: [
+              _GameEmoji(emoji: game?.emoji ?? '🎲', size: 64),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('On joue au', style: Lt.t(14, color: Lt.muted)),
+                  Text(game?.title ?? 'Choisis un jeu', style: Lt.t(21, weight: 700, height: 1.15), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  if (game != null) ...[
+                    const SizedBox(height: 3),
+                    _MinPlayers(min: game.min, enough: room.playersFor(game) >= game.min),
+                  ],
+                ]),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 14)),
+                onPressed: () => _pickGame(context),
+                child: const Text('Changer'),
+              ),
+            ]),
+          ),
+          if (game != null && (game.options.isNotEmpty || (game.id == 'loto' && room.perm))) ...[
+            const SizedBox(height: 10),
+            _LtCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(children: [
                 for (final (i, e) in game.options.entries.indexed) ...[
-                  if (i > 0) Divider(height: 1, color: Pb.text.withValues(alpha: .07)),
-                  Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: option(e)),
+                  if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16, color: Lt.line),
+                  _OptionRow(
+                    label: e.value.label,
+                    value: '${room.options[e.key] ?? e.value.def}',
+                    onTap: () => _pickOption(context, e.key, e.value),
+                  ),
                 ],
                 // Loto d'un salon permanent : expressions des numéros modifiables
                 if (game.id == 'loto' && room.perm) ...[
-                  Divider(height: 1, color: Pb.text.withValues(alpha: .07)),
-                  TextButton.icon(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LotoNicksPage(send: send))),
-                    icon: const Icon(Icons.edit_note_rounded, color: Pb.cyan),
-                    label: Text('Expressions des numéros', style: Pb.t(16, weight: 600, color: Pb.cyan)),
+                  if (game.options.isNotEmpty) const Divider(height: 1, indent: 16, endIndent: 16, color: Lt.line),
+                  _OptionRow(
+                    label: 'Expressions des numéros',
+                    value: 'modifier',
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LotoNicksPage(send: send))),
                   ),
                 ],
               ]),
             ),
+          ],
           const SizedBox(height: 12),
           SizedBox(
-            height: 58,
+            height: 62,
             child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Pb.green,
-                foregroundColor: const Color(0xFF06301A),
-                disabledBackgroundColor: Pb.card,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                textStyle: Pb.t(20, weight: 700),
-              ),
               onPressed: game == null || !game.ready ? null : () => send({'t': 'start_game'}),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                const Icon(Icons.play_arrow_rounded, size: 30),
+                const Icon(Icons.play_arrow_rounded, size: 32),
                 const SizedBox(width: 6),
-                Flexible(child: Text(game == null ? 'Lancer' : 'Lancer ${game.title}', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Flexible(
+                  child: Text(game == null ? 'Lancer' : 'Lancer ${game.title}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: Lt.t(21, weight: 700, color: Colors.white)),
+                ),
               ]),
             ),
           ),
@@ -850,30 +915,30 @@ class _LobbyView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text('🤖 Les robots ne jouent pas à ce jeu : ils attendent au salon.',
-                  textAlign: TextAlign.center, style: Pb.t(14, color: Pb.muted)),
+                  textAlign: TextAlign.center, style: Lt.t(14, color: Lt.muted)),
             ),
         ] else
-          Container(
+          _LtCard(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: Pb.card.withValues(alpha: .7), borderRadius: BorderRadius.circular(20)),
             child: Column(children: [
-              if (game != null) Text(game.emoji, style: const TextStyle(fontSize: 44)),
-              const SizedBox(height: 6),
-              Text(game?.title ?? '', style: Pb.t(22, weight: 700)),
+              _GameEmoji(emoji: game?.emoji ?? '🎲', size: 84),
+              const SizedBox(height: 10),
+              Text('On va jouer au', style: Lt.t(15, color: Lt.muted)),
+              Text(game?.title ?? '…', textAlign: TextAlign.center, style: Lt.t(24, weight: 700)),
               const SizedBox(height: 6),
               Text(
-                '${room.host?.name ?? 'L’hôte'} choisit le jeu…\n${room.perm ? 'Ça va commencer !' : 'Regarde la TV !'}',
+                '${room.host?.name ?? 'L’hôte'} choisit le jeu. ${room.perm ? 'Ça va commencer !' : 'Regarde la TV !'}',
                 textAlign: TextAlign.center,
-                style: Pb.t(16, color: Pb.muted),
+                style: Lt.t(15, weight: 600, color: Lt.blue),
               ),
             ]),
           ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
 
         // ---- Joueurs ----
         _Section(
           key: const ValueKey('sec_joueurs'),
-          title: '👥 Joueurs',
+          title: 'Joueurs',
           initiallyOpen: !isHost,
           header: _FacePile(players: room.players),
           trailing: '${room.players.length}/${room.maxPlayers}',
@@ -882,25 +947,25 @@ class _LobbyView extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(children: [
-                  PbAvatar(size: 38, emoji: p.emoji, color: p.color, photoPath: p.photo, dimmed: !p.connected),
+                  PbAvatar(size: 38, emoji: p.emoji, color: p.color, photoPath: p.photo, dimmed: !p.connected, light: true),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text.rich(
                       TextSpan(children: [
                         TextSpan(text: '${p.name}${p.pid == room.hostPid ? '  👑' : ''}${p.pid == myPid ? '  (toi)' : ''}'),
-                        if (p.bot != null) TextSpan(text: '  robot ${p.bot == 'facile' ? 'Facile' : 'Malin'}', style: Pb.t(13, weight: 600, color: Pb.cyan)),
+                        if (p.bot != null) TextSpan(text: '  robot ${p.bot == 'facile' ? 'Facile' : 'Malin'}', style: Lt.t(13, weight: 600, color: Lt.blue)),
                       ]),
-                      style: Pb.t(17, weight: 500, color: p.connected ? Pb.text : Pb.muted),
+                      style: Lt.t(17, weight: 600, color: p.connected ? Lt.ink : Lt.muted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (p.score > 0) Text(Pb.pts(p.score), style: Pb.t(15, weight: 600, color: Pb.yellow)),
+                  if (p.score > 0) Text(Pb.pts(p.score), style: Lt.t(15, weight: 700, color: Lt.pink)),
                   if (isHost && p.pid != myPid)
                     IconButton(
-                      tooltip: 'Retirer du salon',
-                      icon: const Icon(Icons.close_rounded, color: Pb.muted, size: 20),
-                      onPressed: () => _confirmKick(context, p),
+                      tooltip: 'Nommer hôte ou retirer',
+                      icon: const Icon(Icons.more_horiz_rounded, color: Lt.muted, size: 22),
+                      onPressed: () => _playerMenu(context, p),
                     )
                   else
                     const SizedBox(width: 12),
@@ -920,7 +985,7 @@ class _LobbyView extends StatelessWidget {
         if (isHost || room.teams != null)
           _Section(
             key: const ValueKey('sec_soiree'),
-            title: isHost ? '🎯 Soirée et équipes' : '👨‍👩‍👧 Équipes',
+            title: isHost ? 'Soirée et équipes' : 'Équipes',
             initiallyOpen: !isHost,
             trailing: room.teams != null ? '${room.teams!.count} équipes' : null,
             children: [
@@ -931,7 +996,7 @@ class _LobbyView extends StatelessWidget {
                     isScrollControlled: true,
                     backgroundColor: Pb.bg2,
                     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-                    builder: (_) => SoireePicker(room: room, send: send),
+                    builder: (_) => pbDark(SoireePicker(room: room, send: send)),
                   ),
                   icon: const Text('🎯'),
                   label: const Text('Soirée enchaînée (2 à 6 jeux)'),
@@ -955,19 +1020,19 @@ class _LobbyView extends StatelessWidget {
         if (room.perm)
           _Section(
             key: const ValueKey('sec_perm'),
-            title: '🔒 Salon permanent',
+            title: 'Salon permanent',
             trailing: room.code,
             children: [
               Text(
                 'Pas de TV chez toi ? Pendant la partie, touche « Voir l’écran du jeu » en haut. Pour le voir en grand : '
                 'ouvre ${serverBase().host}/tv sur un PC ou une TV → Salon permanent → Ouvrir.',
-                style: Pb.t(14, color: Pb.muted),
+                style: Lt.t(14, color: Lt.muted),
               ),
               switchTile('Sons et voix sur mon téléphone', phoneSfx, onPhoneSfx),
               TextButton.icon(
                 onPressed: onStats,
                 icon: const Text('🏆'),
-                label: Text('Classements (du jour, de tous les temps)', style: Pb.t(15, weight: 600)),
+                label: Text('Classements (du jour, de tous les temps)', style: Lt.t(15, weight: 600, color: Lt.blue)),
               ),
             ],
           ),
@@ -975,16 +1040,83 @@ class _LobbyView extends StatelessWidget {
         // ---- Mon téléphone ----
         _Section(
           key: const ValueKey('sec_tel'),
-          title: '⚙️ Mon téléphone',
+          title: 'Mon téléphone',
           trailing: 'sons, quitter',
           children: [
             switchTile('🔔 Son et vibration à mon tour', turnAlert, onTurnAlert, subtitle: 'Jeux de société au tour par tour'),
             switchTile('🔊 Petits sons de mes réponses', answerSfx, onAnswerSfx, subtitle: 'Bataille de méninges : juste / faux'),
             const Center(child: HomeIconButton()),
-            TextButton(onPressed: onLeave, child: Text('🚪 Quitter le salon', style: Pb.t(16, color: Pb.red))),
+            TextButton(onPressed: onLeave, child: Text('🚪 Quitter le salon', style: Lt.t(16, weight: 600, color: Lt.red))),
           ],
         ),
       ],
+    );
+  }
+
+  // Choix du jeu (hôte) : feuille du bas avec les onglets Jeux de société / Jeux fun
+  void _pickGame(BuildContext context) {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Lt.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(ctx).height * .82,
+          child: _GamePicker(
+            room: room,
+            onPick: (g) {
+              HapticFeedback.selectionClick();
+              send({'t': 'select_game', 'game': g.id});
+              Navigator.pop(ctx);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Valeur d'un réglage : feuille du bas avec tous les choix
+  void _pickOption(BuildContext context, String key, GameOption o) {
+    HapticFeedback.selectionClick();
+    final cur = room.options[key] ?? o.def;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Lt.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .75),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 20, 16, 16), children: [
+            Text(o.label, style: Lt.t(22, weight: 700)),
+            const SizedBox(height: 12),
+            for (final v in o.values)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: v == cur ? Lt.blueSoft : Lt.card,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () {
+                      send({'t': 'game_option', 'key': key, 'value': v});
+                      Navigator.pop(ctx);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      child: Row(children: [
+                        Expanded(child: Text('$v', style: Lt.t(18, weight: 600, color: v == cur ? Lt.blue : Lt.ink))),
+                        if (v == cur) const Icon(Icons.check_rounded, color: Lt.blue),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -992,18 +1124,18 @@ class _LobbyView extends StatelessWidget {
   Future<void> _addBot(BuildContext context) async {
     final level = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Pb.bg2,
+      backgroundColor: Lt.bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('🤖 Ajouter un robot', style: Pb.t(22, weight: 700)),
+            Text('🤖 Ajouter un robot', style: Lt.t(22, weight: 700)),
             const SizedBox(height: 6),
             Text(
               'Il joue aux jeux de société (pas à Photo roulette ni au Loto en cartons papier). '
               'Pendant les autres jeux, il attend au salon. Retire-le avec la croix.',
-              style: Pb.t(15, color: Pb.muted),
+              style: Lt.t(15, color: Lt.muted),
             ),
             const SizedBox(height: 16),
             for (final (id, title, sub) in const [
@@ -1013,7 +1145,7 @@ class _LobbyView extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Material(
-                  color: Pb.card,
+                  color: Lt.card,
                   borderRadius: BorderRadius.circular(18),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(18),
@@ -1021,8 +1153,8 @@ class _LobbyView extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(title, style: Pb.t(20, weight: 700)),
-                        Text(sub, style: Pb.t(14, color: Pb.muted)),
+                        Text(title, style: Lt.t(20, weight: 700)),
+                        Text(sub, style: Lt.t(14, color: Lt.muted)),
                       ]),
                     ),
                   ),
@@ -1035,12 +1167,63 @@ class _LobbyView extends StatelessWidget {
     if (level != null) send({'t': 'bot_add', 'level': level});
   }
 
+  // Hôte : un autre joueur → le nommer hôte (s'il est connecté, pas un robot) ou le retirer
+  Future<void> _playerMenu(BuildContext context, PlayerView p) async {
+    final canHost = p.bot == null && p.connected;
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Lt.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 14),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              PbAvatar(size: 48, emoji: p.emoji, color: p.color, photoPath: p.photo, light: true),
+              const SizedBox(width: 12),
+              Expanded(child: Text(p.name, style: Lt.t(22, weight: 700), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ]),
+            const SizedBox(height: 16),
+            if (canHost) ...[
+              OutlinedButton.icon(onPressed: () => Navigator.pop(ctx, 'host'), icon: const Text('👑'), label: const Text('Le nommer hôte')),
+              const SizedBox(height: 8),
+            ],
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pop(ctx, 'kick'),
+              icon: const Icon(Icons.close_rounded, color: Lt.red),
+              label: Text(p.bot != null ? 'Retirer le robot' : 'Retirer du salon', style: Lt.t(16, weight: 600, color: Lt.red)),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    if (pick == 'kick') return _confirmKick(context, p);
+    if (pick != 'host') return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Lt.card,
+        title: Text('${p.name} devient l’hôte ?', style: Lt.t(22, weight: 600)),
+        content: Text('Il choisira et lancera les jeux. Tu restes dans le salon comme joueur.', style: Lt.t(16, color: Lt.muted)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Non')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Oui')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      HapticFeedback.selectionClick();
+      send({'t': 'host_set', 'pid': p.pid});
+    }
+  }
+
   Future<void> _confirmKick(BuildContext context, PlayerView p) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Pb.bg2,
-        title: Text('Retirer ${p.name} ?', style: Pb.t(22, weight: 600)),
+        backgroundColor: Lt.card,
+        title: Text('Retirer ${p.name} ?', style: Lt.t(22, weight: 600)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Non')),
           TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Retirer')),
@@ -1051,7 +1234,7 @@ class _LobbyView extends StatelessWidget {
   }
 }
 
-/// Section repliable du salon (titre, résumé à droite, contenu au toucher)
+/// Section repliable du salon (rangée beige : titre, résumé à droite, contenu au toucher)
 class _Section extends StatefulWidget {
   const _Section({super.key, required this.title, required this.children, this.header, this.trailing, this.initiallyOpen = false});
   final String title;
@@ -1072,8 +1255,8 @@ class _SectionState extends State<_Section> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Pb.card,
-        borderRadius: BorderRadius.circular(18),
+        color: Lt.beige,
+        borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           InkWell(
@@ -1082,16 +1265,20 @@ class _SectionState extends State<_Section> {
               setState(() => _open = !_open);
             },
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+              padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
               child: Row(children: [
-                Text(widget.title, style: Pb.t(17, weight: 600)),
-                if (widget.header != null) ...[const SizedBox(width: 12), widget.header!],
-                const Spacer(),
-                if (widget.trailing != null) Text(widget.trailing!, style: Pb.t(14, color: Pb.muted)),
+                Text(widget.title, style: Lt.t(18, weight: 700)),
+                if (widget.header != null) ...[const SizedBox(width: 10), widget.header!],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: widget.trailing == null
+                      ? const SizedBox.shrink()
+                      : Text(widget.trailing!, textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: Lt.t(14, color: Lt.muted)),
+                ),
                 AnimatedRotation(
                   turns: _open ? .5 : 0,
                   duration: const Duration(milliseconds: 200),
-                  child: const Icon(Icons.expand_more_rounded, color: Pb.muted),
+                  child: const Icon(Icons.expand_more_rounded, color: Lt.muted),
                 ),
               ]),
             ),
@@ -1113,6 +1300,59 @@ class _SectionState extends State<_Section> {
   }
 }
 
+/// Carte blanche du salon clair
+class _LtCard extends StatelessWidget {
+  const _LtCard({required this.child, this.padding = const EdgeInsets.all(16)});
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: padding,
+        decoration: BoxDecoration(color: Lt.card, borderRadius: BorderRadius.circular(22), boxShadow: Lt.shadow),
+        child: child,
+      );
+}
+
+/// Emoji d'un jeu sur sa tuile rose
+class _GameEmoji extends StatelessWidget {
+  const _GameEmoji({required this.emoji, required this.size});
+  final String emoji;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: Lt.pinkSoft, borderRadius: BorderRadius.circular(size * .26)),
+        child: Text(emoji, style: TextStyle(fontSize: size * .55, height: 1)),
+      );
+}
+
+/// Un réglage du jeu : libellé à gauche, valeur en bleu à droite, choix au toucher
+class _OptionRow extends StatelessWidget {
+  const _OptionRow({required this.label, required this.value, required this.onTap});
+  final String label, value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 13, 10, 13),
+          child: Row(children: [
+            Text(label, style: Lt.t(16, weight: 600)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(value, textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: Lt.t(16, weight: 700, color: Lt.blue)),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Lt.muted),
+          ]),
+        ),
+      );
+}
+
 /// Avatars qui se chevauchent (5 premiers joueurs)
 class _FacePile extends StatelessWidget {
   const _FacePile({required this.players});
@@ -1127,89 +1367,54 @@ class _FacePile extends StatelessWidget {
       width: 34 + (shown.length - 1) * 20.0,
       child: Stack(clipBehavior: Clip.none, children: [
         for (final (i, p) in shown.indexed)
-          Positioned(left: i * 20.0, child: PbAvatar(size: 30, emoji: p.emoji, color: p.color, photoPath: p.photo, dimmed: !p.connected)),
+          Positioned(left: i * 20.0, child: PbAvatar(size: 30, emoji: p.emoji, color: p.color, photoPath: p.photo, dimmed: !p.connected, light: true)),
       ]),
     );
   }
 }
 
-/// Choix du jeu (hôte) : le jeu choisi, et la liste des jeux qui se déroule en le touchant
+/// Choix du jeu (hôte), dans une feuille du bas : onglets Jeux de société / Jeux fun
 class _GamePicker extends StatefulWidget {
-  const _GamePicker({required this.room, required this.send});
+  const _GamePicker({required this.room, required this.onPick});
   final RoomView room;
-  final void Function(Map<String, dynamic>) send;
+  final ValueChanged<GameInfo> onPick;
 
   @override
   State<_GamePicker> createState() => _GamePickerState();
 }
 
 class _GamePickerState extends State<_GamePicker> {
-  bool _open = false;
-  String? _tab; // onglet affiché dans la liste (par défaut : celui du jeu choisi)
+  String? _tab; // onglet affiché (par défaut : celui du jeu choisi)
 
   @override
   Widget build(BuildContext context) {
     final room = widget.room;
     final cur = room.games.where((g) => g.id == room.selectedGame).firstOrNull ?? room.games.first;
+    final tab = _tab ?? cur.cat;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _GameTile(
-        g: cur,
-        players: room.playersFor(cur),
-        selected: true,
-        trailing: AnimatedRotation(
-          turns: _open ? .5 : 0,
-          duration: const Duration(milliseconds: 200),
-          child: const Icon(Icons.expand_more_rounded, color: Pb.text, size: 30),
-        ),
-        onTap: () => setState(() {
-          _open = !_open;
-          _tab = null; // à l'ouverture : l'onglet du jeu choisi
-        }),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+        child: Text('Choisis le jeu', style: Lt.t(22, weight: 700)),
       ),
-      AnimatedSize(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.topCenter,
-        child: !_open
-            ? const SizedBox(width: double.infinity)
-            : Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Column(children: [
-                  // Onglets : Jeux de société / Jeux fun
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(children: [
-                      for (final c in gameCategories) ...[
-                        if (c != gameCategories.first) const SizedBox(width: 8),
-                        Expanded(
-                          child: _CatTab(
-                            label: '${c.$3} ${c.$2}',
-                            selected: c.$1 == (_tab ?? cur.cat),
-                            onTap: () => setState(() => _tab = c.$1),
-                          ),
-                        ),
-                      ],
-                    ]),
-                  ),
-                  for (final g in room.games)
-                    if (g.id != cur.id && g.cat == (_tab ?? cur.cat))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _GameTile(
-                          g: g,
-                          players: room.playersFor(g),
-                          selected: false,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            widget.send({'t': 'select_game', 'game': g.id});
-                            setState(() => _open = false);
-                          },
-                        ),
-                      ),
-                ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        child: Row(children: [
+          for (final c in gameCategories) ...[
+            if (c != gameCategories.first) const SizedBox(width: 8),
+            Expanded(child: _CatTab(label: '${c.$3} ${c.$2}', selected: c.$1 == tab, onTap: () => setState(() => _tab = c.$1))),
+          ],
+        ]),
+      ),
+      Expanded(
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+          for (final g in room.games)
+            if (g.cat == tab)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _GameTile(g: g, players: room.playersFor(g), selected: g.id == cur.id, onTap: () => widget.onPick(g)),
               ),
+        ]),
       ),
-      const SizedBox(height: 8),
     ]);
   }
 }
@@ -1224,7 +1429,7 @@ class _CatTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? Pb.pink : Pb.card.withValues(alpha: .7),
+      color: selected ? Lt.ink : Lt.beige,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -1234,7 +1439,7 @@ class _CatTab extends StatelessWidget {
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Text(label, textAlign: TextAlign.center, style: Pb.t(15, weight: 700, color: selected ? Pb.text : Pb.muted)),
+          child: Text(label, textAlign: TextAlign.center, style: Lt.t(15, weight: 700, color: selected ? Colors.white : Lt.ink)),
         ),
       ),
     );
@@ -1242,47 +1447,46 @@ class _CatTab extends StatelessWidget {
 }
 
 class _GameTile extends StatelessWidget {
-  const _GameTile({required this.g, required this.players, required this.selected, required this.onTap, this.trailing});
+  const _GameTile({required this.g, required this.players, required this.selected, required this.onTap});
   final GameInfo g;
   final int players; // joueurs connectés : en rouge si pas assez pour ce jeu
   final bool selected;
   final VoidCallback onTap;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? Pb.cardHi : Pb.card.withValues(alpha: .7),
+      color: Lt.card,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: selected ? Pb.pink : Colors.transparent, width: 2),
+            border: Border.all(color: selected ? Lt.pink : Lt.line, width: 2),
           ),
           child: Row(children: [
-            Text(g.emoji, style: const TextStyle(fontSize: 30)),
+            _GameEmoji(emoji: g.emoji, size: 48),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Flexible(child: Text(g.title, style: Pb.t(18, weight: 600))),
+                  Flexible(child: Text(g.title, style: Lt.t(18, weight: 700))),
                   const SizedBox(width: 8),
                   _MinPlayers(min: g.min, enough: players >= g.min),
                 ]),
-                Text(g.pitch, style: Pb.t(14, color: Pb.muted)),
+                Text(g.pitch, style: Lt.t(14, color: Lt.muted)),
               ]),
             ),
             if (!g.ready)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: Pb.yellow.withValues(alpha: .15), borderRadius: BorderRadius.circular(10)),
-                child: Text('Bientôt', style: Pb.t(12, weight: 600, color: Pb.yellow)),
+                decoration: BoxDecoration(color: Lt.yellow.withValues(alpha: .3), borderRadius: BorderRadius.circular(10)),
+                child: Text('Bientôt', style: Lt.t(12, weight: 600)),
               ),
-            ?trailing,
+            if (selected) const Icon(Icons.check_circle_rounded, color: Lt.pink),
           ]),
         ),
       ),
@@ -1298,11 +1502,11 @@ class _MinPlayers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = enough ? Pb.muted : Pb.red;
+    final c = enough ? Lt.muted : Lt.red;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(color: c.withValues(alpha: .15), borderRadius: BorderRadius.circular(10)),
-      child: Text(min <= 1 ? '👥 dès 1' : '👥 $min+', style: Pb.t(12, weight: 600, color: c)),
+      decoration: BoxDecoration(color: c.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+      child: Text(min <= 1 ? '👥 dès 1' : '👥 $min+', style: Lt.t(12, weight: 600, color: c)),
     );
   }
 }
@@ -1349,7 +1553,7 @@ class _NearbyRooms extends StatelessWidget {
     Widget tile({required String code, required String title, required String sub, Widget? lead, bool highlight = false}) => Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Material(
-            color: highlight ? Pb.cardHi : Pb.card,
+            color: Colors.white.withValues(alpha: highlight ? .2 : .12),
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
@@ -1363,11 +1567,11 @@ class _NearbyRooms extends StatelessWidget {
                   if (lead != null) ...[lead, const SizedBox(width: 12)],
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title, style: Pb.t(20, weight: 700, color: Pb.yellow).copyWith(letterSpacing: 2)),
-                      Text(sub, style: Pb.t(14, color: Pb.muted), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      Text(title, style: Lt.t(20, weight: 700, color: Lt.yellow).copyWith(letterSpacing: 2)),
+                      Text(sub, style: Lt.t(14, color: const Color(0xFFDCE3FF)), maxLines: 2, overflow: TextOverflow.ellipsis),
                     ]),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: Pb.muted),
+                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
                 ]),
               ),
             ),
@@ -1375,9 +1579,9 @@ class _NearbyRooms extends StatelessWidget {
         );
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
+      padding: const EdgeInsets.only(top: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('📡 Salons disponibles', style: Pb.t(18, weight: 700)),
+        Text('Trouvé tout seul', style: Lt.t(15, weight: 700, color: Colors.white)),
         const SizedBox(height: 8),
         for (final r in near)
           tile(
@@ -1385,10 +1589,10 @@ class _NearbyRooms extends StatelessWidget {
             highlight: true,
             title: r['code'] as String,
             lead: r['host'] is Map
-                ? PbAvatar(size: 40, emoji: (r['host'] as Map)['emoji'] as String? ?? '🙂', color: ((r['host'] as Map)['color'] as num?)?.toInt() ?? 0)
+                ? PbAvatar(size: 40, emoji: (r['host'] as Map)['emoji'] as String? ?? '🙂', color: ((r['host'] as Map)['color'] as num?)?.toInt() ?? 0, light: true)
                 : const Text('📺', style: TextStyle(fontSize: 30)),
             sub: [
-              if (r['perm'] == true) '🔒 permanent',
+              if (r['perm'] == true) r['local'] == true ? '🏠 permanent, sans mot de passe' : '🔒 permanent',
               '${r['players']} joueur${(r['players'] as num) > 1 ? 's' : ''}',
               if (r['host'] is Map) '👑 ${(r['host'] as Map)['name']}',
               if (r['playing'] != null) '🎮 ${r['playing']} en cours',
@@ -1397,75 +1601,12 @@ class _NearbyRooms extends StatelessWidget {
         if (rooms != null && near.isEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('Aucun salon ouvert pour l’instant. Allume PartyBroc sur la TV, ou tape le code ci-dessous.',
-                style: Pb.t(14, color: Pb.muted)),
+            child: Text('Aucun salon ouvert pour l’instant. Allume PartyBroc sur la TV, ou tape son code au-dessus.',
+                style: Lt.t(14, color: const Color(0xFFDCE3FF))),
           ),
         for (final c in mine)
           tile(code: c, title: c, sub: '🔒 Ton salon permanent', lead: const Text('🏠', style: TextStyle(fontSize: 30))),
       ]),
-    );
-  }
-}
-
-// Beaucoup de choix, ou des choix longs (playlists du Blind test) : une liste déroulante,
-// les puces ne tiendraient pas sur une ligne
-/// Les puces d'une option tiennent-elles sur une ligne ? (sinon : liste déroulante)
-bool _chipsFit(BuildContext context, GameOption o, double maxWidth) {
-  final scaler = MediaQuery.textScalerOf(context);
-  double w(String s, double size) => (TextPainter(
-        text: TextSpan(text: s, style: Pb.t(size, weight: 600)),
-        textScaler: scaler,
-        textDirection: TextDirection.ltr,
-      )..layout())
-          .width;
-  // libellé + marge, puis chaque puce : texte + rembourrage de la puce (≈ 34) + écart 6
-  final need = w(o.label, 16) + 16 + o.values.fold<double>(0, (n, v) => n + w('$v', 15) + 40);
-  return need <= maxWidth;
-}
-
-bool _manyValues(GameOption o) => o.values.length > 4 || o.values.fold<int>(0, (n, v) => n + '$v'.length) > 40;
-
-class _OptionDropdown extends StatelessWidget {
-  const _OptionDropdown({required this.label, required this.values, required this.value, required this.onChanged});
-  final String label;
-  final List<Object> values;
-  final Object value;
-  final ValueChanged<Object> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(label, style: Pb.t(16, weight: 600, color: Pb.muted)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(color: Pb.card, borderRadius: BorderRadius.circular(14)),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<Object>(
-                value: values.contains(value) ? value : values.first,
-                isExpanded: true,
-                dropdownColor: Pb.bg2,
-                borderRadius: BorderRadius.circular(14),
-                iconEnabledColor: Pb.pink,
-                menuMaxHeight: 420,
-                style: Pb.t(16, weight: 600),
-                items: [
-                  for (final v in values)
-                    DropdownMenuItem(
-                      value: v,
-                      child: Text('$v', overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (v) {
-                  if (v != null) onChanged(v);
-                },
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

@@ -407,8 +407,17 @@ class LotoTv extends StatelessWidget {
           if (last != null) ...[
             Text('Dernière boule', style: Pb.t(30, color: noel ? noelMuted : Pb.muted)),
             const SizedBox(height: 14),
-            LotoBall(n: last, size: 190),
-            const SizedBox(height: 30),
+            LotoBall(n: last, size: 170),
+            const SizedBox(height: 26),
+            // Les boules sorties juste avant (comme sur le téléphone), la plus récente à gauche
+            if (drawn.length > 1) ...[
+              Text('Avant', style: Pb.t(26, color: noel ? noelMuted : Pb.muted)),
+              const SizedBox(height: 10),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                for (final n in drawn.toList().reversed.skip(1).take(5)) Padding(padding: const EdgeInsets.symmetric(horizontal: 5), child: LotoBall(n: n, size: 66)),
+              ]),
+              const SizedBox(height: 30),
+            ],
           ],
           Text('${drawn.length} boule${drawn.length > 1 ? 's' : ''} sortie${drawn.length > 1 ? 's' : ''}', style: Pb.t(40, weight: 700)),
           const SizedBox(height: 8),
@@ -921,6 +930,8 @@ class _LotoPlayState extends State<LotoPlay> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
           height: compact ? 52 : 68,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
           child: FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Pb.green, foregroundColor: Pb.bg, disabledBackgroundColor: Pb.card, disabledForegroundColor: Pb.muted),
             onPressed: !auto && waiting
@@ -934,6 +945,28 @@ class _LotoPlayState extends State<LotoPlay> {
               style: Pb.t(compact ? 19 : 23, weight: 700, color: !auto && waiting ? Pb.bg : Pb.muted),
             ),
           ),
+          ),
+          const SizedBox(width: 8),
+          // « Je répète » : la TV redit la dernière boule
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Pb.text,
+              side: BorderSide(color: Pb.text.withValues(alpha: .35), width: 1.5),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(compact ? 26 : 34)),
+            ),
+            onPressed: (live['drawn'] as List? ?? const []).isEmpty
+                ? null
+                : () {
+                    HapticFeedback.selectionClick();
+                    _g({'t': 'loto_repeat'});
+                  },
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.replay_rounded, size: compact ? 20 : 24),
+              Text('Je répète', style: Pb.t(compact ? 12 : 14, weight: 700)),
+            ]),
+          ),
+          ]),
         ),
         const SizedBox(height: 6),
         Row(children: [

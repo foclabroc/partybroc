@@ -33,7 +33,10 @@ export const LOTO = fastTimings({
   modes: ['Téléphones', 'Cartons papier'],
   themes: ['Normal', 'Noël'],
   defaultTheme: 'Normal',
-  defaultMode: 'Téléphones',
+  defaultMode: 'Cartons papier',
+  // « Classique » : une ligne, deux lignes puis carton plein ; « Carton plein » : un seul prix
+  parties: ['Classique', 'Carton plein'],
+  defaultPartie: 'Classique',
   pool: 20,               // cartons proposés à chaque joueur
   introMs: 6000,
   chooseMs: 90000,        // temps pour choisir ses cartons
@@ -199,7 +202,10 @@ export class LotoGame extends BaseGame {
     this.ready = new Set();   // ont touché « Commencer »
     this.marks = new Map();
     for (const p of this.active()) this.join(p.pid);
-    this.stage = 0;            // prix en jeu : PRIZES[stage]
+    // Prix joués dans l'ordre (variante « Carton plein » : seulement le dernier)
+    this.prizes = opts.partie === 'Carton plein' ? PRIZES.filter((x) => x.id === 'plein') : PRIZES;
+    this.stage = 0;            // prix en jeu : this.prizes[stage]
+    this.repeat = 0;           // « Je répète » de l'hôte : la TV redit la dernière boule
     this.winners = [];         // { prize, title, pids, at }
     this.lock = new Map();     // pid -> fin du blocage (fausse annonce)
     this.event = null;
@@ -234,7 +240,7 @@ export class LotoGame extends BaseGame {
     this.changed();
   }
 
-  get prize() { return PRIZES[this.stage] ?? null; }
+  get prize() { return this.prizes[this.stage] ?? null; }
 
   // Un joueur entre dans la partie : sa liste de cartons
   join(pid) {
@@ -495,6 +501,13 @@ export class LotoGame extends BaseGame {
     if (m.t === 'loto_verdict' && p.pid === this.room.hostPid) return this.verdict(m.ok === true, m.name);
     if (m.t === 'loto_draw' && p.pid === this.room.hostPid) return this.drawNow();
     if (m.t === 'loto_auto' && p.pid === this.room.hostPid) return this.setAuto(m.on, m.s);
+    if (m.t === 'loto_repeat' && p.pid === this.room.hostPid) {
+      // « Je répète » : la TV redit la dernière boule (2 s entre deux demandes)
+      if (!this.drawn.length || Date.now() - (this.repeatAt ?? 0) < 2000) return;
+      this.repeatAt = Date.now();
+      this.repeat++;
+      return this.changed();
+    }
     if (this.paused && m.t === 'game_skip' && this.phase !== 'podium') return; // en pause : « Suivant » ne fait rien
     if (m.t === 'loto_claim') return this.claim(p);
     if (m.t === 'loto_mark') {
@@ -551,6 +564,8 @@ export class LotoGame extends BaseGame {
       nickVoice: last && this.custom?.[last] !== undefined && this.custom[last] !== (NICKNAMES[last] ?? '') ? 'num' : 'rec',
       prize: prize ? { id: prize.id, title: prize.title, points: prize.points } : null,
       auto: this.auto,
+      repeat: this.repeat,
+      partie: this.prizes.length === 1 ? 'plein' : 'classique',
       paper: this.paper,
       theme: this.theme,
       autoDraw: this.autoDraw,

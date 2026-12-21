@@ -210,6 +210,26 @@ const gameRules = <String, (String, List<(String, List<String>)>)>{
       ]),
     ],
   ),
+  'duel': (
+    '✏️ Duel de dessin',
+    [
+      ('But', ['Faire deviner ton dessin au plus de monde, et deviner ceux des autres.']),
+      ('Le duel', [
+        'À chaque duel, deux joueurs tirés au hasard dessinent en même temps, chacun un mot différent.',
+        'Les noms sont cachés : sur la TV, on voit « Joueur 1 » (jaune) et « Joueur 2 » (bleu). On les dévoile à la fin du duel.',
+        'Tout le monde dessine une fois. Avec un nombre impair de joueurs, le dernier affronte un joueur déjà passé.',
+      ]),
+      ('Deviner', [
+        'Choisis le dessin (Joueur 1 ou Joueur 2), puis tape ta réponse. Tu peux trouver les deux.',
+        'Les accents ne comptent pas ; « Chaud ! » veut dire que tu y es presque.',
+      ]),
+      ('Points', [
+        'Bonne réponse : 100 points, plus jusqu’à 300 selon ta rapidité.',
+        'Dessinateur : 30 points par joueur qui a trouvé, et 300 de plus s’il gagne le duel.',
+        'Gagne le duel : le dessin trouvé par le plus de joueurs (le plus vite en cas d’égalité).',
+      ]),
+    ],
+  ),
   'loto': (
     '🎱 Loto',
     [
@@ -219,13 +239,14 @@ const gameRules = <String, (String, List<(String, List<String>)>)>{
         'Au début, chacun choisit ses cartons dans sa liste (1 ou 2 selon l’hôte), puis appuie sur « Commencer ».',
       ]),
       ('Le tirage', [
-        'La TV tire les boules une à une : l’hôte appuie sur « Tirer une boule », ou met le tirage en automatique (de 4 à 20 secondes entre deux boules).',
+        'La TV tire les boules une à une : l’hôte appuie sur « Tirer une boule », ou met le tirage en automatique (de 4 à 20 secondes entre deux boules). « Je répète » fait redire la dernière boule.',
         'Marquage « À la main » : touche les numéros sortis sur tes cartons, puis appuie sur le gros bouton pour annoncer ta ligne ou ton carton plein. Une fausse annonce te bloque 5 secondes.',
         'Marquage « Automatique » : tout se coche tout seul.',
         'Mode « Cartons papier » : on joue avec de vrais cartons, l’hôte vérifie quand quelqu’un crie.',
       ]),
       ('Prix', [
         'Une ligne : 300 points. Deux lignes : 500. Carton plein : 1000.',
+        'Partie « Carton plein » : on joue seulement le carton plein.',
         'Deux gagnants sur la même boule se partagent le prix.',
       ]),
     ],

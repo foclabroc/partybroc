@@ -26,7 +26,7 @@ class InviteButton extends StatelessWidget {
       context: context,
       backgroundColor: Pb.bg2,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (ctx) => _InviteSheet(text: _text, url: _url),
+      builder: (ctx) => pbDark(_InviteSheet(text: _text, url: _url)),
     );
   }
 

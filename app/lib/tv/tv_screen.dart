@@ -68,7 +68,7 @@ class _TvScreenState extends State<TvScreen> {
     _updateTimer = Timer.periodic(const Duration(hours: 6), (_) => _checkUpdate(force: true));
     _sock = PbSocket(onOpen: _hello);
     _sub = _sock.messages.listen(_onMessage);
-    DrawBoard.instance.requestSync = () => _sock.send({'t': 'tv_game_msg', 'm': {'t': 'drw_sync'}});
+    DrawBoard.syncAll = () => _sock.send({'t': 'tv_game_msg', 'm': {'t': 'drw_sync'}});
     SharedPreferences.getInstance().then((p) {
       _prefs = p;
       _sock.connect();
@@ -194,7 +194,7 @@ class _TvScreenState extends State<TvScreen> {
         setState(() => _room = null);
         _hello(_sock);
       case 'draw':
-        DrawBoard.instance.apply(m);
+        DrawBoard.route(m);
       case 'replaced':
         setState(() => _error = 'Ce salon est maintenant affiché sur un autre écran.');
       case 'error':
@@ -372,6 +372,9 @@ class _TvScreenState extends State<TvScreen> {
       );
 }
 
+/// Salon de la TV, style « Clair » (maquette C) : à gauche comment rejoindre (QR, code),
+/// à droite le jeu choisi en grand et les joueurs arrivés en cartes blanches.
+/// Plus de catalogue des jeux ni de places vides : l'hôte choisit sur son téléphone.
 class _Lobby extends StatelessWidget {
   const _Lobby({required this.room, required this.onNewRoom, required this.onPerm, required this.onStats, required this.today, required this.onQuit, this.onUpdate});
   final RoomView room;
@@ -388,131 +391,138 @@ class _Lobby extends StatelessWidget {
     final joinUrl = base.replace(path: '/play', queryParameters: {'code': room.code}).toString();
     final shortUrl = '${base.host}${base.hasPort && base.port != 443 && base.port != 80 ? ':${base.port}' : ''}';
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(80, 46, 80, 46),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const PbLogo(size: 64),
-          const SizedBox(width: 30),
-          // Boutons pilotables à la télécommande (flèches + OK), le focus est bien visible.
-          // Rétrécis si besoin (Mise à jour + Quitter en plus sur l'appli TV).
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (onUpdate != null) ...[
-            TvButton(icon: Icons.system_update_rounded, label: 'Mise à jour', onPressed: onUpdate!, highlight: true, autofocus: true),
-            const SizedBox(width: 16),
-          ],
-          _SoundButton(autofocus: onUpdate == null),
-          const SizedBox(width: 16),
-          TvButton(icon: Icons.lock_rounded, label: 'Salon permanent', onPressed: onPerm),
-          if (room.perm) ...[
-            const SizedBox(width: 16),
-            TvButton(icon: Icons.emoji_events_rounded, label: 'Statistiques', onPressed: onStats),
-          ],
-          const SizedBox(width: 16),
-          TvButton(icon: Icons.refresh_rounded, label: room.perm ? 'Salon normal' : 'Nouveau salon', onPressed: onNewRoom),
-          if (!kIsWeb) ...[
-            const SizedBox(width: 16),
-            TvButton(icon: Icons.power_settings_new_rounded, label: 'Quitter', onPressed: onQuit),
-          ],
-                ]),
-              ),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 26),
-        Expanded(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            // ---- Rejoindre ----
-            SizedBox(
-              width: 540,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(36, 30, 36, 34),
-                decoration: BoxDecoration(
-                  color: Pb.card.withValues(alpha: .85),
-                  borderRadius: BorderRadius.circular(40),
-                  border: Border.all(color: Pb.cardHi, width: 3),
-                ),
-                // Tout le contenu rétrécit s'il manque de place (salon permanent + 2 rangées de jeux),
-                // sinon « + le mot de passe du salon » débordait sur la ligne des jeux
+    return ColoredBox(
+      color: Lt.bg,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(80, 46, 80, 50),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const PbLogo(size: 64, light: true),
+            const SizedBox(width: 30),
+            // Boutons pilotables à la télécommande (flèches + OK), le focus est bien visible.
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  alignment: Alignment.topCenter,
-                  child: SizedBox(
-                    width: 468,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Scanne pour jouer', style: Pb.t(38, weight: 600)),
-                  const SizedBox(height: 22),
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(28)),
-                    child: QrImageView(
-                      data: joinUrl,
-                      size: 250,
-                      padding: EdgeInsets.zero,
-                      eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.circle, color: Pb.bg),
-                      dataModuleStyle: const QrDataModuleStyle(
-                          dataModuleShape: QrDataModuleShape.circle, color: Pb.bg),
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: 'ou va sur ', style: Pb.t(26, color: Pb.muted)),
-                    TextSpan(text: shortUrl, style: Pb.t(28, weight: 600, color: Pb.cyan)),
-                  ])),
-                  Text(room.perm ? 'salon permanent 🔒' : 'avec le code', style: Pb.t(26, color: Pb.muted)),
-                  const SizedBox(height: 18),
-                  _CodeLetters(code: room.code),
-                  if (room.perm) ...[
-                    const SizedBox(height: 14),
-                    Text('+ le mot de passe du salon', style: Pb.t(24, color: Pb.muted)),
-                  ],
-                ]),
-                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (onUpdate != null) ...[
+                      TvButton(light: true, icon: Icons.system_update_rounded, label: 'Mise à jour', onPressed: onUpdate!, highlight: true, autofocus: true),
+                      const SizedBox(width: 16),
+                    ],
+                    _SoundButton(autofocus: onUpdate == null, light: true),
+                    const SizedBox(width: 16),
+                    TvButton(light: true, icon: Icons.lock_rounded, label: 'Salon permanent', onPressed: onPerm),
+                    if (room.perm) ...[
+                      const SizedBox(width: 16),
+                      TvButton(light: true, icon: Icons.emoji_events_rounded, label: 'Statistiques', onPressed: onStats),
+                    ],
+                    const SizedBox(width: 16),
+                    TvButton(light: true, icon: Icons.refresh_rounded, label: room.perm ? 'Salon normal' : 'Nouveau salon', onPressed: onNewRoom),
+                    if (!kIsWeb) ...[
+                      const SizedBox(width: 16),
+                      TvButton(light: true, icon: Icons.power_settings_new_rounded, label: 'Quitter', onPressed: onQuit),
+                    ],
+                  ]),
                 ),
               ),
             ),
-            const SizedBox(width: 70),
-            // ---- Joueurs ----
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Text('Joueurs', style: Pb.t(48, weight: 700)),
-                  const SizedBox(width: 24),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
-                    decoration: BoxDecoration(color: Pb.cardHi, borderRadius: BorderRadius.circular(40)),
-                    child: Text('${room.players.length} / ${room.maxPlayers}', style: Pb.t(34, weight: 600)),
+          ]),
+          const SizedBox(height: 34),
+          Expanded(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // ---- Rejoindre ----
+              SizedBox(width: 600, child: _JoinCard(room: room, joinUrl: joinUrl, shortUrl: shortUrl)),
+              const SizedBox(width: 56),
+              // ---- Jeu + joueurs ----
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  _GameHero(room: room),
+                  const SizedBox(height: 30),
+                  Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                    Text('Les joueurs', style: Lt.t(44, weight: 700)),
+                    const SizedBox(width: 18),
+                    Text('${room.players.length} sur ${room.maxPlayers}', style: Lt.t(32, weight: 600, color: Lt.muted)),
+                    const Spacer(),
+                    if (room.teams != null) Flexible(child: TvTeamsBar(teams: room.teams!, size: 24, light: true)),
+                  ]),
+                  const SizedBox(height: 18),
+                  Expanded(
+                    child: ValueListenableBuilder(
+                      valueListenable: today,
+                      builder: (_, t, _) {
+                        final rows = _dayRows(room, t);
+                        if (rows.isEmpty) return _PlayersGrid(room: room);
+                        // Des points marqués : joueurs à gauche, scores à droite
+                        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(child: _PlayersGrid(room: room)),
+                          const SizedBox(width: 26),
+                          SizedBox(width: 400, child: _DayScores(rows: rows, perm: room.perm)),
+                        ]);
+                      },
+                    ),
                   ),
                 ]),
-                SizedBox(height: room.teams != null ? 14 : 34),
-                if (room.teams != null) ...[TvTeamsBar(teams: room.teams!, size: 28), const SizedBox(height: 14)],
-                Expanded(
-                  child: ValueListenableBuilder(
-                    valueListenable: today,
-                    builder: (_, t, _) {
-                      final rows = _dayRows(room, t);
-                      if (rows.isEmpty) return _PlayersGrid(room: room);
-                      // Des points marqués : joueurs à gauche, scores à droite
-                      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(child: _PlayersGrid(room: room, compact: true)),
-                        const SizedBox(width: 30),
-                        SizedBox(width: 430, child: _DayScores(rows: rows, perm: room.perm)),
-                      ]);
-                    },
-                  ),
-                ),
-              ]),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Carte bleue « Rejoins-nous ! » : QR, adresse, code en lettres jaunes
+class _JoinCard extends StatelessWidget {
+  const _JoinCard({required this.room, required this.joinUrl, required this.shortUrl});
+  final RoomView room;
+  final String joinUrl, shortUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    const onBlue = Color(0xFFDCE3FF);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(40, 34, 40, 38),
+      decoration: BoxDecoration(color: Lt.blue, borderRadius: BorderRadius.circular(44), boxShadow: Lt.shadow),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          width: 520,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Rejoins-nous !', style: Lt.t(56, weight: 700, color: Colors.white)),
+            const SizedBox(height: 6),
+            Text('Prends ton téléphone et scanne', style: Lt.t(28, color: onBlue)),
+            const SizedBox(height: 26),
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(32)),
+              child: QrImageView(
+                data: joinUrl,
+                size: 320,
+                padding: EdgeInsets.zero,
+                eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.circle, color: Lt.ink),
+                dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.circle, color: Lt.ink),
+              ),
             ),
+            const SizedBox(height: 26),
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(text: 'ou va sur ', style: Lt.t(28, color: onBlue)),
+                TextSpan(text: shortUrl, style: Lt.t(30, weight: 700, color: Colors.white)),
+              ]),
+              textAlign: TextAlign.center,
+            ),
+            Text(room.perm ? 'salon permanent 🔒' : 'avec le code', style: Lt.t(28, color: onBlue)),
+            const SizedBox(height: 18),
+            _CodeLetters(code: room.code),
+            if (room.perm) ...[
+              const SizedBox(height: 14),
+              Text('+ le mot de passe du salon', style: Lt.t(26, color: onBlue)),
+            ],
           ]),
         ),
-        const SizedBox(height: 26),
-        _GamesStrip(room: room),
-      ]),
+      ),
     );
   }
 }
@@ -527,130 +537,189 @@ class _CodeLetters extends StatelessWidget {
     final long = code.length > 4;
     return FittedBox(
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      for (final ch in code.split(''))
-        Container(
-          width: long ? 64 : 84,
-          height: 96,
-          margin: EdgeInsets.symmetric(horizontal: long ? 4 : 8),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: Pb.yellow,
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: [BoxShadow(color: Pb.yellow.withValues(alpha: .4), blurRadius: 24)],
+        for (final ch in code.split(''))
+          Container(
+            width: long ? 66 : 96,
+            height: 110,
+            margin: EdgeInsets.symmetric(horizontal: long ? 4 : 8),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Lt.yellow, borderRadius: BorderRadius.circular(24)),
+            child: Text(ch, style: Lt.t(long ? 56 : 72, weight: 700, height: 1)),
           ),
-          child: Text(ch, style: Pb.t(long ? 54 : 64, weight: 700, color: Pb.bg, height: 1)),
+      ]),
+    );
+  }
+}
+
+/// Le jeu choisi par l'hôte, en grand
+class _GameHero extends StatelessWidget {
+  const _GameHero({required this.room});
+  final RoomView room;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = room.game;
+    final host = room.host;
+    final settings = g == null
+        ? ''
+        : [
+            for (final e in g.options.entries) '${e.value.label} : ${room.options[e.key] ?? e.value.def}',
+          ].join('  ·  ');
+    return Container(
+      height: 290,
+      padding: const EdgeInsets.fromLTRB(36, 30, 40, 30),
+      decoration: BoxDecoration(color: Lt.card, borderRadius: BorderRadius.circular(40), boxShadow: Lt.shadow),
+      child: Row(children: [
+        Container(
+          width: 200,
+          height: 200,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: Lt.pinkSoft, borderRadius: BorderRadius.circular(44)),
+          child: Text(g?.emoji ?? '🎲', style: const TextStyle(fontSize: 110, height: 1)),
+        ),
+        const SizedBox(width: 40),
+        Expanded(
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              g == null
+                  ? (host == null ? 'Le premier joueur arrivé choisira le jeu' : '${host.name} choisit le jeu')
+                  : (host == null ? 'Ce soir on joue au…' : 'Ce soir on joue au…  ·  ${host.name} choisit'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Lt.t(30, weight: 600, color: Lt.pink),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(g?.title ?? 'Jeu à choisir', style: Lt.t(84, weight: 700, height: 1.15)),
+            ),
+            if (g != null && g.pitch.isNotEmpty)
+              Text(g.pitch, maxLines: 1, overflow: TextOverflow.ellipsis, style: Lt.t(28, color: Lt.muted)),
+            if (settings.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(settings, maxLines: 1, overflow: TextOverflow.ellipsis, style: Lt.t(26, weight: 600, color: Lt.blue)),
+            ],
+          ]),
         ),
       ]),
     );
   }
 }
 
+/// Les joueurs arrivés, en cartes blanches, + une carte « places libres »
 class _PlayersGrid extends StatelessWidget {
-  const _PlayersGrid({required this.room, this.compact = false});
+  const _PlayersGrid({required this.room});
   final RoomView room;
-  final bool compact; // à côté des scores : seulement les joueurs + une place libre, et tout rétrécit si besoin
 
   @override
   Widget build(BuildContext context) {
-    if (compact) {
-      final n = room.players.length;
-      return LayoutBuilder(
-        builder: (_, c) => FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: c.maxWidth,
-            child: Wrap(spacing: 22, runSpacing: 12, children: [
-              for (var i = 0; i < n + (n < room.maxPlayers ? 1 : 0); i++)
-                SizedBox(
-                  width: 170,
-                  child: i < n
-                      ? _PlayerTile(key: ValueKey(room.players[i].pid), p: room.players[i], host: room.players[i].pid == room.hostPid, small: true, showScore: false)
-                      : const _EmptySlot(first: true, small: true),
-                ),
-            ]),
-          ),
-        ),
-      );
-    }
-    // Jusqu'à 15 places : 3 rangées de 5, plus petites
-    final slots = room.maxPlayers;
-    final small = slots > 10;
-    // Rétrécit s'il manque de la hauteur (3 rangées de jeux en bas)
-    return LayoutBuilder(
-      builder: (_, c) => FittedBox(
+    final n = room.players.length;
+    final free = room.maxPlayers - n;
+    final count = n + (free > 0 ? 1 : 0);
+    return LayoutBuilder(builder: (_, c) {
+      // 3 colonnes, 4 au-delà de 9 cartes ; tout rétrécit s'il manque de la hauteur
+      final cols = count > 9 ? 4 : 3;
+      const gap = 18.0;
+      final w = (c.maxWidth - gap * (cols - 1)) / cols;
+      final small = cols > 3;
+      return FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.topLeft,
-        child: SizedBox(width: c.maxWidth, child: _wrap(slots, small)),
-      ),
-    );
-  }
-
-  Widget _wrap(int slots, bool small) {
-    return Wrap(
-      spacing: small ? 22 : 26,
-      runSpacing: small ? 12 : 34,
-      children: [
-        for (var i = 0; i < slots; i++)
-          SizedBox(
-            width: small ? 170 : 196,
-            child: i < room.players.length
-                ? _PlayerTile(key: ValueKey(room.players[i].pid), p: room.players[i], host: room.players[i].pid == room.hostPid, small: small)
-                : _EmptySlot(first: i == room.players.length, small: small),
-          ),
-      ],
-    );
+        child: SizedBox(
+          width: c.maxWidth,
+          child: Wrap(spacing: gap, runSpacing: gap, children: [
+            for (final p in room.players)
+              SizedBox(width: w, child: _PlayerTile(key: ValueKey(p.pid), p: p, host: p.pid == room.hostPid, small: small)),
+            if (free > 0) SizedBox(width: w, child: _FreeSlots(free: free, first: n == 0, small: small)),
+          ]),
+        ),
+      );
+    });
   }
 }
 
 class _PlayerTile extends StatelessWidget {
-  const _PlayerTile({super.key, required this.p, required this.host, this.small = false, this.showScore = true});
+  const _PlayerTile({super.key, required this.p, required this.host, this.small = false});
   final PlayerView p;
-  final bool host, small, showScore;
+  final bool host, small;
 
   @override
   Widget build(BuildContext context) {
+    final tag = host ? '👑 Hôte' : p.bot != null ? '🤖 Robot' : !p.connected ? '📵 Parti' : null;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 550),
       curve: Curves.elasticOut,
       builder: (_, v, child) => Transform.scale(scale: v, child: child),
-      child: Column(children: [
-        Stack(clipBehavior: Clip.none, children: [
-          PbAvatar(size: small ? 112 : 156, emoji: p.emoji, color: p.color, photoPath: p.photo, dimmed: !p.connected),
-          if (host)
-            Positioned(
-              top: -26,
-              left: 0,
-              right: 0,
-              child: Center(child: Text('👑', style: TextStyle(fontSize: 48, height: 1))),
-            ),
-          if (!p.connected)
-            const Positioned(
-              right: 0,
-              bottom: 4,
-              child: Text('📵', style: TextStyle(fontSize: 40)),
-            ),
-        ]),
-        SizedBox(height: small ? 6 : 14),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          // pastille de son équipe
-          if (p.team != null)
-            Container(width: 16, height: 16, margin: const EdgeInsets.only(right: 8), decoration: BoxDecoration(color: TeamsView.color(p.team!), shape: BoxShape.circle)),
-          Flexible(
-            child: Text(
-              p.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Pb.t(small ? 28 : 34, weight: 600, color: p.connected ? Pb.text : Pb.muted),
-            ),
+      child: Container(
+        height: small ? 104 : 136,
+        padding: EdgeInsets.symmetric(horizontal: small ? 14 : 18),
+        decoration: BoxDecoration(color: Lt.card, borderRadius: BorderRadius.circular(30), boxShadow: Lt.shadow),
+        child: Row(children: [
+          PbAvatar(size: small ? 72 : 100, emoji: p.emoji, color: p.color, photoPath: p.photo, dimmed: !p.connected, light: true),
+          SizedBox(width: small ? 12 : 18),
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                // pastille de son équipe
+                if (p.team != null)
+                  Container(width: 16, height: 16, margin: const EdgeInsets.only(right: 8), decoration: BoxDecoration(color: TeamsView.color(p.team!), shape: BoxShape.circle)),
+                Flexible(
+                  child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: Lt.t(small ? 28 : 36, weight: 700, color: p.connected ? Lt.ink : Lt.muted)),
+                ),
+              ]),
+              if (tag != null) Text(tag, style: Lt.t(small ? 20 : 24, weight: 600, color: host ? Lt.pink : Lt.muted)),
+            ]),
           ),
         ]),
-        if (showScore && p.score > 0) Text('${Pb.pts(p.score)} pts', style: Pb.t(small ? 22 : 26, weight: 600, color: Pb.yellow, height: 1.1)),
-      ]),
+      ),
     );
   }
 }
+
+class _FreeSlots extends StatelessWidget {
+  const _FreeSlots({required this.free, required this.first, this.small = false});
+  final int free;
+  final bool first, small;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _DashedBorder(),
+      child: SizedBox(
+        height: small ? 104 : 136,
+        child: Center(
+          child: Text(
+            first ? 'En attente des joueurs…' : '+ $free place${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''}',
+            style: Lt.t(small ? 24 : 28, weight: 600, color: Lt.muted),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cadre en pointillés arrondi (place libre)
+class _DashedBorder extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFFCFC2AE)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4;
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(30)));
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 22) {
+        canvas.drawPath(m.extractPath(d, d + 12), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) => false;
+}
+
 
 /// Une ligne du classement affiché au salon
 typedef _DayRow = ({String name, String emoji, int color, String? photo, int score, bool here});
@@ -690,9 +759,9 @@ class _DayScores extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
       decoration: BoxDecoration(
-        color: Pb.card.withValues(alpha: .85),
+        color: Lt.card,
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: Pb.cardHi, width: 3),
+        boxShadow: Lt.shadow,
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -700,10 +769,10 @@ class _DayScores extends StatelessWidget {
         child: SizedBox(
           width: 376,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(perm ? '🏆 Scores du jour' : '🏆 Scores de la soirée', style: Pb.t(32, weight: 700)),
+            Text(perm ? '🏆 Scores du jour' : '🏆 Scores de la soirée', style: Lt.t(32, weight: 700)),
             const SizedBox(height: 12),
             for (var i = 0; i < shown.length; i++) _row(shown, i),
-            if (rows.length > shown.length) Text('+ ${rows.length - shown.length} autres', style: Pb.t(20, color: Pb.muted)),
+            if (rows.length > shown.length) Text('+ ${rows.length - shown.length} autres', style: Lt.t(20, color: Lt.muted)),
           ]),
         ),
       ),
@@ -720,125 +789,13 @@ class _DayScores extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(children: [
-        SizedBox(width: 46, child: Text(medal, style: Pb.t(26, weight: 700, color: Pb.muted))),
-        PbAvatar(size: 44, emoji: r.emoji, color: r.color, photoPath: r.photo, dimmed: !r.here),
+        SizedBox(width: 46, child: Text(medal, style: Lt.t(26, weight: 700, color: Lt.muted))),
+        PbAvatar(size: 44, emoji: r.emoji, color: r.color, photoPath: r.photo, dimmed: !r.here, light: true),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pb.t(26, weight: 600, color: r.here ? Pb.text : Pb.muted)),
+          child: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Lt.t(26, weight: 600, color: r.here ? Lt.ink : Lt.muted)),
         ),
-        Text(Pb.pts(r.score), style: Pb.t(26, weight: 700, color: rank == 1 ? Pb.yellow : Pb.text)),
-      ]),
-    );
-  }
-}
-
-class _EmptySlot extends StatelessWidget {
-  const _EmptySlot({required this.first, this.small = false});
-  final bool first, small;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = small ? 112.0 : 156.0;
-    return Column(children: [
-      Container(
-        width: s,
-        height: s,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Pb.card.withValues(alpha: first ? .7 : .35),
-          border: Border.all(color: Pb.cardHi.withValues(alpha: first ? 1 : .5), width: 4),
-        ),
-        alignment: Alignment.center,
-        child: Text(first ? '?' : '', style: Pb.t(small ? 52 : 70, weight: 600, color: Pb.muted)),
-      ),
-      SizedBox(height: small ? 6 : 14),
-      Text(first ? 'En attente…' : '', style: Pb.t(small ? 24 : 30, color: Pb.muted)),
-    ]);
-  }
-}
-
-class _GamesStrip extends StatelessWidget {
-  const _GamesStrip({required this.room});
-  final RoomView room;
-
-  @override
-  Widget build(BuildContext context) {
-    final host = room.host;
-    // L'onglet affiché suit le jeu choisi par l'hôte (Jeux de société / Jeux fun)
-    final cur = room.games.where((g) => g.id == room.selectedGame).firstOrNull;
-    final tab = cur?.cat ?? gameCategories.last.$1;
-    final games = room.games.where((g) => g.cat == tab).toList();
-    final perRow = games.length > 12 ? 7 : 6;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(
-          child: Text(
-            host == null ? 'Le premier joueur arrivé choisira le jeu' : '${host.name} choisit le jeu sur son téléphone',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Pb.t(28, color: Pb.muted),
-          ),
-        ),
-        for (final c in gameCategories) ...[
-          const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
-            decoration: BoxDecoration(
-              color: c.$1 == tab ? Pb.pink : Pb.card.withValues(alpha: .6),
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: Text('${c.$3} ${c.$2} (${room.games.where((g) => g.cat == c.$1).length})',
-                style: Pb.t(24, weight: 600, color: c.$1 == tab ? Pb.text : Pb.muted)),
-          ),
-        ],
-      ]),
-      const SizedBox(height: 14),
-      for (var row = 0; row * perRow < games.length; row++) ...[
-        if (row > 0) const SizedBox(height: 12),
-        Row(children: [
-          for (var i = row * perRow; i < row * perRow + perRow; i++) ...[
-            if (i > row * perRow) const SizedBox(width: 14),
-            Expanded(
-              child: i < games.length
-                  ? _GameCard(g: games[i], selected: games[i].id == room.selectedGame, compact: perRow > 6)
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ]),
-      ],
-    ]);
-  }
-}
-
-class _GameCard extends StatelessWidget {
-  const _GameCard({required this.g, required this.selected, this.compact = false});
-  final GameInfo g;
-  final bool selected;
-  final bool compact; // 7 par rangée : titre sur 2 lignes, sans le nombre de joueurs
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      height: 86,
-      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 14),
-      decoration: BoxDecoration(
-        color: selected ? Pb.cardHi : Pb.card.withValues(alpha: .6),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: selected ? Pb.pink : Colors.transparent, width: 4),
-        boxShadow: selected ? [BoxShadow(color: Pb.pink.withValues(alpha: .35), blurRadius: 30)] : null,
-      ),
-      child: Row(children: [
-        Text(g.emoji, style: TextStyle(fontSize: compact ? 32 : 38)),
-        SizedBox(width: compact ? 8 : 12),
-        Expanded(
-          child: compact
-              ? Text(g.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Pb.t(22, weight: 600, height: 1.05))
-              : Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(g.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: Pb.t(23, weight: 600, height: 1.1)),
-                  Text(g.ready ? '${g.min}+ joueurs' : 'Bientôt', style: Pb.t(19, color: g.ready ? Pb.muted : Pb.yellow)),
-                ]),
-        ),
+        Text(Pb.pts(r.score), style: Lt.t(26, weight: 700, color: rank == 1 ? Lt.pink : Lt.ink)),
       ]),
     );
   }
@@ -866,14 +823,15 @@ class _NetBadge extends StatelessWidget {
 
 /// Bouton « Sons » : musique, bruitages et animateur vocal, chacun réglable
 class _SoundButton extends StatelessWidget {
-  const _SoundButton({this.autofocus = false});
-  final bool autofocus;
+  const _SoundButton({this.autofocus = false, this.light = false});
+  final bool autofocus, light;
 
   @override
   Widget build(BuildContext context) {
     final all = Music.instance.muted && Sfx.instance.muted && Voice.instance.muted;
     return TvButton(
       autofocus: autofocus,
+      light: light,
       icon: all ? Icons.volume_off_rounded : Icons.volume_up_rounded,
       label: 'Sons',
       onPressed: () => showDialog<void>(context: context, builder: (_) => const TvKeys(child: _SoundDialog())),
@@ -1151,7 +1109,8 @@ class _UpdateDialogState extends State<_UpdateDialog> with WidgetsBindingObserve
 /// Bouton de l'écran TV : se sélectionne aux flèches de la télécommande, s'active avec OK,
 /// et le bouton sélectionné est bien visible (cadre rose, un peu plus gros)
 class TvButton extends StatefulWidget {
-  const TvButton({super.key, required this.icon, required this.label, required this.onPressed, this.highlight = false, this.autofocus = false});
+  const TvButton({super.key, required this.icon, required this.label, required this.onPressed, this.highlight = false, this.autofocus = false, this.light = false});
+  final bool light; // salon clair
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
@@ -1167,7 +1126,9 @@ class _TvButtonState extends State<TvButton> {
 
   @override
   Widget build(BuildContext context) {
-    final bg = widget.highlight ? Pb.pink : (_focus ? Pb.cardHi : Pb.card.withValues(alpha: .6));
+    final light = widget.light;
+    final bg = widget.highlight ? (light ? Lt.pink : Pb.pink) : (_focus ? (light ? Lt.ink : Pb.cardHi) : (light ? Lt.beige : Pb.card.withValues(alpha: .6)));
+    final fg = widget.highlight || _focus ? Colors.white : (light ? Lt.ink : Pb.muted);
     return AnimatedScale(
       duration: const Duration(milliseconds: 150),
       scale: _focus ? 1.08 : 1,
@@ -1184,12 +1145,12 @@ class _TvButtonState extends State<TvButton> {
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(40),
-              border: Border.all(color: _focus ? Colors.white : Colors.transparent, width: 4),
+              border: Border.all(color: _focus ? (light ? Lt.yellow : Colors.white) : Colors.transparent, width: 4),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(widget.icon, size: 30, color: widget.highlight || _focus ? Colors.white : Pb.muted),
+              Icon(widget.icon, size: 30, color: fg),
               const SizedBox(width: 10),
-              Text(widget.label, style: Pb.t(26, weight: 600, color: widget.highlight || _focus ? Colors.white : Pb.muted)),
+              Text(widget.label, style: Pb.t(26, weight: 600, color: fg)),
             ]),
           ),
         ),

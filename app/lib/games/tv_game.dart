@@ -8,6 +8,7 @@ import 'meninges_ui.dart';
 import 'rebus_ui.dart';
 import 'expressions_ui.dart';
 import 'dessin_ui.dart';
+import 'duel_ui.dart';
 import 'justeprix_ui.dart';
 import 'memoire_ui.dart';
 import 'preferences_ui.dart';
@@ -43,6 +44,7 @@ Widget tvGameView(RoomView room) {
     'droles' => DrlTv(room: room, live: live),
     'reflexes' => RfxTv(room: room, live: live),
     'dessin' => DsnTv(room: room, live: live),
+    'duel' => DuelTv(room: room, live: live),
     'justeprix' => JpTv(room: room, live: live),
     'quiadit' => QadTv(room: room, live: live),
     'photoroulette' => PhrTv(room: room, live: live),

@@ -15,6 +15,7 @@ class PbAvatar extends StatelessWidget {
     this.photoPath,
     this.photoBytes,
     this.dimmed = false,
+    this.light = false,
   });
 
   final double size;
@@ -23,6 +24,7 @@ class PbAvatar extends StatelessWidget {
   final String? photoPath; // chemin servi par le serveur (/a/…)
   final Uint8List? photoBytes; // photo locale (avant envoi)
   final bool dimmed;
+  final bool light; // sur fond clair : emoji sur couleur pâle, ombre légère
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +53,7 @@ class PbAvatar extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: c,
-          boxShadow: [BoxShadow(color: c.withValues(alpha: .45), blurRadius: size * .18)],
+          boxShadow: light ? null : [BoxShadow(color: c.withValues(alpha: .45), blurRadius: size * .18)],
         ),
         child: ClipOval(child: inner),
       ),
@@ -59,7 +61,7 @@ class PbAvatar extends StatelessWidget {
   }
 
   Widget _emoji(Color c) => Container(
-        color: Color.lerp(c, Pb.bg, .55),
+        color: light ? Lt.soft(c) : Color.lerp(c, Pb.bg, .55),
         alignment: Alignment.center,
         child: Text(emoji, style: TextStyle(fontSize: size * .48, height: 1)),
       );

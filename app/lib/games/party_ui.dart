@@ -13,7 +13,8 @@ import 'common_ui.dart';
 
 /// Score de chaque équipe (TV) : pastilles colorées
 class TvTeamsBar extends StatelessWidget {
-  const TvTeamsBar({super.key, required this.teams, this.scores, this.size = 32});
+  const TvTeamsBar({super.key, required this.teams, this.scores, this.size = 32, this.light = false});
+  final bool light; // salon clair : texte foncé
   final TeamsView teams;
   final List<int>? scores; // par défaut : score de la soirée
   final double size;
@@ -32,7 +33,7 @@ class TvTeamsBar extends StatelessWidget {
             border: Border.all(color: TeamsView.color(i), width: size * .1),
           ),
           child: Text('${best > 0 && i < sc.length && sc[i] == best ? '👑 ' : ''}${teams.names[i]} · ${Pb.pts(i < sc.length ? sc[i] : 0)}',
-              style: Pb.t(size, weight: 700)),
+              style: Pb.t(size, weight: 700, color: light ? Lt.ink : Pb.text)),
         ),
     ]);
   }
@@ -66,26 +67,26 @@ class PhoneTeams extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
       padding: const EdgeInsets.fromLTRB(14, 8, 10, 12),
-      decoration: BoxDecoration(color: Pb.card.withValues(alpha: .7), borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: Lt.card, borderRadius: BorderRadius.circular(18)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text('👨‍👩‍👧 Équipes', style: Pb.t(17, weight: 700)),
+          Text('👨‍👩‍👧 Équipes', style: Lt.t(17, weight: 700)),
           const Spacer(),
-          if (isHost) Switch(value: t != null, activeThumbColor: Pb.pink, onChanged: (v) => send({'t': 'teams_set', 'on': v})),
+          if (isHost) Switch(value: t != null, activeThumbColor: Colors.white, activeTrackColor: Lt.pink, onChanged: (v) => send({'t': 'teams_set', 'on': v})),
         ]),
         if (t != null) ...[
           if (isHost)
             Row(children: [
-              Text('Nombre', style: Pb.t(14, color: Pb.muted)),
+              Text('Nombre', style: Lt.t(14, color: Lt.muted)),
               for (final n in [2, 3, 4])
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: ChoiceChip(
-                    label: Text('$n', style: Pb.t(14, weight: 600)),
+                    label: Text('$n', style: Lt.t(14, weight: 600, color: t.count == n ? Colors.white : Lt.ink)),
                     selected: t.count == n,
                     showCheckmark: false,
-                    selectedColor: Pb.pink,
-                    backgroundColor: Pb.bg2,
+                    selectedColor: Lt.pink,
+                    backgroundColor: Lt.beige,
                     side: BorderSide.none,
                     onSelected: (_) => send({'t': 'teams_set', 'on': true, 'count': n}),
                   ),
@@ -99,7 +100,7 @@ class PhoneTeams extends StatelessWidget {
             ]),
           const SizedBox(height: 6),
           Text(isHost ? 'Touche une équipe pour la rejoindre, ✏️ pour la renommer' : 'Touche une équipe pour la rejoindre',
-              style: Pb.t(13, color: Pb.muted)),
+              style: Lt.t(13, color: Lt.muted)),
           const SizedBox(height: 8),
           for (var i = 0; i < t.count; i++)
             Padding(
@@ -120,17 +121,17 @@ class PhoneTeams extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${t.names[i]}${me?.team == i ? '  (toi)' : ''}', style: Pb.t(16, weight: 700)),
+                          Text('${t.names[i]}${me?.team == i ? '  (toi)' : ''}', style: Lt.t(16, weight: 700)),
                           Wrap(spacing: 4, runSpacing: 4, children: [
                             for (final p in room.players.where((p) => p.team == i))
-                              PbAvatar(size: 26, emoji: p.emoji, color: p.color, photoPath: p.photo, dimmed: !p.connected),
+                              PbAvatar(size: 26, emoji: p.emoji, color: p.color, photoPath: p.photo, dimmed: !p.connected, light: true),
                           ]),
                         ]),
                       ),
-                      Text(Pb.pts(t.scores[i]), style: Pb.t(15, weight: 700, color: Pb.yellow)),
+                      Text(Pb.pts(t.scores[i]), style: Lt.t(15, weight: 700, color: Lt.pink)),
                       if (isHost)
                         IconButton(
-                          icon: const Icon(Icons.edit_rounded, size: 18, color: Pb.muted),
+                          icon: const Icon(Icons.edit_rounded, size: 18, color: Lt.muted),
                           onPressed: () => _rename(context, i, t.names[i]),
                         ),
                     ]),
@@ -148,8 +149,7 @@ class PhoneTeams extends StatelessWidget {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Pb.bg2,
-        title: Text('Nom de l’équipe', style: Pb.t(20, weight: 700)),
+        title: Text('Nom de l’équipe', style: Lt.t(20, weight: 700)),
         content: TextField(controller: c, autofocus: true, maxLength: 16, decoration: const InputDecoration(counterText: '')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),

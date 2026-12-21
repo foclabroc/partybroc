@@ -131,91 +131,120 @@ class _ProfileEditorState extends State<ProfileEditor> {
 
   @override
   Widget build(BuildContext context) {
+    // Style « Clair » (maquette C) : avatar + pseudo, Selfie / Galerie / Emoji, emojis, couleur
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Center(
-        child: Stack(alignment: Alignment.center, children: [
-          PbAvatar(size: 150, emoji: p.emoji, color: p.color, photoBytes: p.photo),
-          if (_busy) const SizedBox(width: 60, height: 60, child: CircularProgressIndicator(color: Colors.white)),
-        ]),
-      ),
-      const SizedBox(height: 16),
       Row(children: [
+        Stack(alignment: Alignment.center, children: [
+          PbAvatar(size: 84, emoji: p.emoji, color: p.color, photoBytes: p.photo, light: true),
+          if (_busy) const SizedBox(width: 40, height: 40, child: CircularProgressIndicator(color: Lt.pink)),
+        ]),
+        const SizedBox(width: 14),
         Expanded(
-          child: OutlinedButton.icon(
-            onPressed: _busy ? null : () => _pick(ImageSource.camera),
-            icon: const Icon(Icons.photo_camera_rounded),
-            label: const Text('Selfie'),
-          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Ton pseudo', style: Lt.t(14, weight: 600, color: Lt.muted)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _name,
+              maxLength: 16,
+              textCapitalization: TextCapitalization.sentences,
+              style: Lt.t(22, weight: 600),
+              decoration: const InputDecoration(hintText: 'Ex : Foc', counterText: ''),
+              onChanged: (v) {
+                p.name = v;
+                widget.onChanged();
+              },
+            ),
+          ]),
         ),
-        const SizedBox(width: 10),
+      ]),
+      const SizedBox(height: 14),
+      Row(children: [
+        Expanded(child: _PickButton(icon: Icons.photo_camera_rounded, label: 'Selfie', onTap: _busy ? null : () => _pick(ImageSource.camera))),
+        const SizedBox(width: 8),
+        Expanded(child: _PickButton(icon: Icons.photo_library_rounded, label: 'Galerie', onTap: _busy ? null : () => _pick(ImageSource.gallery))),
+        const SizedBox(width: 8),
+        // Emoji : enlève la photo
         Expanded(
-          child: OutlinedButton.icon(
-            onPressed: _busy ? null : () => _pick(ImageSource.gallery),
-            icon: const Icon(Icons.photo_library_rounded),
-            label: const Text('Galerie'),
+          child: _PickButton(
+            icon: Icons.emoji_emotions_rounded,
+            label: 'Emoji',
+            selected: p.photo == null,
+            onTap: p.photo == null ? null : () => _set(() => p.photo = null),
           ),
         ),
       ]),
-      if (p.photo != null)
-        TextButton(
-          onPressed: () => _set(() => p.photo = null),
-          child: Text('Enlever la photo (mettre un emoji)', style: Pb.t(15, color: Pb.muted)),
-        ),
-      const SizedBox(height: 18),
-      Text('Ton pseudo', style: Pb.t(16, weight: 600, color: Pb.muted)),
+      if (p.photo == null) ...[
+        const SizedBox(height: 12),
+        Wrap(spacing: 4, runSpacing: 4, alignment: WrapAlignment.center, children: [
+          for (final e in Pb.emojis)
+            GestureDetector(
+              onTap: () => _set(() => p.emoji = e),
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.emoji == e ? Lt.pinkSoft : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.emoji == e ? Lt.pink : Colors.transparent, width: 2),
+                ),
+                child: Text(e, style: const TextStyle(fontSize: 25)),
+              ),
+            ),
+        ]),
+      ],
+      const SizedBox(height: 14),
+      Text('Ta couleur', style: Lt.t(14, weight: 600, color: Lt.muted)),
       const SizedBox(height: 8),
-      TextField(
-        controller: _name,
-        maxLength: 16,
-        textCapitalization: TextCapitalization.sentences,
-        style: Pb.t(22, weight: 600),
-        decoration: const InputDecoration(hintText: 'Ex : Foc', counterText: ''),
-        onChanged: (v) {
-          p.name = v;
-          widget.onChanged();
-        },
-      ),
-      const SizedBox(height: 18),
-      Text('Ta couleur', style: Pb.t(16, weight: 600, color: Pb.muted)),
-      const SizedBox(height: 10),
-      Wrap(spacing: 10, runSpacing: 10, children: [
+      Wrap(spacing: 9, runSpacing: 9, children: [
         for (var i = 0; i < Pb.playerColors.length; i++)
           GestureDetector(
             onTap: () => _set(() => p.color = i),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
-              width: 38,
-              height: 38,
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
                 color: Pb.playerColor(i),
                 shape: BoxShape.circle,
-                border: Border.all(color: p.color == i ? Colors.white : Colors.transparent, width: 3),
+                border: Border.all(color: p.color == i ? Lt.ink : Colors.transparent, width: 3),
               ),
             ),
           ),
       ]),
-      if (p.photo == null) ...[
-        const SizedBox(height: 18),
-        Text('Ton emoji', style: Pb.t(16, weight: 600, color: Pb.muted)),
-        const SizedBox(height: 10),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final e in Pb.emojis)
-            GestureDetector(
-              onTap: () => _set(() => p.emoji = e),
-              child: Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: p.emoji == e ? Pb.cardHi : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: p.emoji == e ? Pb.pink : Colors.transparent, width: 2),
-                ),
-                child: Text(e, style: const TextStyle(fontSize: 26)),
-              ),
-            ),
-        ]),
-      ],
     ]);
+  }
+}
+
+/// Bouton Selfie / Galerie / Emoji (icône au-dessus du texte : tient à 3 sur un petit écran)
+class _PickButton extends StatelessWidget {
+  const _PickButton({required this.icon, required this.label, required this.onTap, this.selected = false});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? Colors.white : Lt.ink;
+    return Material(
+      color: selected ? Lt.ink : Lt.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: selected ? Lt.ink : Lt.line, width: 2),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: SizedBox(
+          height: 62,
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, color: fg, size: 24),
+            const SizedBox(height: 2),
+            Text(label, style: Lt.t(15, weight: 600, color: fg)),
+          ]),
+        ),
+      ),
+    );
   }
 }
