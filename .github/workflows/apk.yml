@@ -62,7 +62,7 @@ jobs:
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=partybroc\nkeyPassword=%s\n' \
             "$RUNNER_TEMP/partybroc-tv.jks" "$KEYSTORE_PW" "$KEYSTORE_PW" > android/key.properties
           flutter pub get
-          # un téléchargement raté chez GitHub (ex. CMake corrompu) : on réessaie une fois
+          # un téléchargement raté chez GitHub (ex. CMake corrompu) : on réessaie une fois (aussi Maven Central en 429)
           build() {
             flutter build apk --release --flavor "$1" --target-platform android-arm,android-arm64 || {
               echo "Échec, nouvel essai dans 20 s"; sleep 20
