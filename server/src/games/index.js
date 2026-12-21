@@ -7,6 +7,7 @@ import { DrolesGame, DRL } from './droles.js';
 import { ReflexesGame, RFX } from './reflexes.js';
 import { DessinGame, DSN } from './dessin.js';
 import { DuelGame, DUEL } from './duel.js';
+import { MimeGame, MIME } from './mime.js';
 import { JustePrixGame, JP } from './justeprix.js';
 import { QuiAditGame, QAD } from './quiadit.js';
 import { CalculGame, CALC } from './calcul.js';
@@ -40,6 +41,13 @@ export const GAMES = [
   { id: 'duel',      title: 'Duel de dessin',   emoji: '✏️', min: 3, cat: 'fun', ready: true, impl: DuelGame,
     pitch: 'Deux dessinateurs secrets, deux mots : le plus deviné gagne.',
     options: { temps: { label: 'Temps', values: DUEL.times, def: DUEL.defaultTime } } },
+  { id: 'mime',      title: 'Mime express',     emoji: '🎭', min: 2, cat: 'fun', ready: true, impl: MimeGame,
+    pitch: 'Mime le mot de ton téléphone, les autres devinent.',
+    options: {
+      turns: { label: 'Tours chacun', values: MIME.turns, def: MIME.defaultTurns },
+      temps: { label: 'Temps', values: MIME.times, def: MIME.defaultTime },
+      devinent: { label: 'Qui devine', values: MIME.modes, def: MIME.modes[0] },
+    } },
   { id: 'quiz',      title: 'Quiz culture G',   emoji: '🧠', min: 1, cat: 'fun', ready: true, impl: QuizGame,
     pitch: 'Le plus rapide à trouver la bonne réponse marque.',
     options: { count: { label: 'Questions', values: QUIZ.counts, def: QUIZ.defaultCount } } },

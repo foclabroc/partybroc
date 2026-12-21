@@ -208,6 +208,10 @@ class VoiceDirector {
       case 'droles':
         if (phase == 'write') return s('prompt');
         if (phase == 'vote') return 'Votez pour la réponse la plus drôle !';
+      case 'mime':
+        if (phase == 'choose') return 'À ${name(live['mimer'])} de mimer !';
+        if (phase == 'mime') return 'Mimez ! Sans parler !';
+        if (phase == 'reveal') return 'C’était : ${live['word'] ?? ''} !';
       case 'duel':
         if (phase == 'ready') return 'Duel ${(live['index'] as num? ?? 0).toInt() + 1} ! Qui dessine ? Mystère !';
         if (phase == 'draw') return 'À vos crayons !';

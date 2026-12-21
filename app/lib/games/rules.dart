@@ -210,6 +210,27 @@ const gameRules = <String, (String, List<(String, List<String>)>)>{
       ]),
     ],
   ),
+  'mime': (
+    '🎭 Mime express',
+    [
+      ('But', ['Faire deviner ton mot en le mimant, et deviner ceux des autres.']),
+      ('Ton tour', [
+        'Ton téléphone te propose deux mots : un facile et un difficile (points doublés). Choisis-en un sans le montrer.',
+        'Mime-le devant tout le monde : interdit de parler, de faire des bruits de mots ou de montrer un objet du doigt.',
+        'Trop dur ? « Un autre mot » te donne un nouveau mot, une seule fois, tant que personne n’a trouvé.',
+        'Les réponses des autres s’affichent sur la TV : regarde-les pour savoir s’ils sont sur la bonne piste.',
+      ]),
+      ('Deviner', [
+        'Tape ta réponse sur ton téléphone, autant de fois que tu veux.',
+        'Les accents, les petits mots et le pluriel ne comptent pas : « ski » suffit pour « faire du ski ».',
+        'Mode équipes : seule l’équipe du mimeur devine.',
+      ]),
+      ('Points', [
+        'Bonne réponse : 100 points, plus jusqu’à 300 selon ta rapidité.',
+        'Mimeur : 50 points par joueur qui trouve, 100 avec un mot difficile.',
+      ]),
+    ],
+  ),
   'duel': (
     '✏️ Duel de dessin',
     [
