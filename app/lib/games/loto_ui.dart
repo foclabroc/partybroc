@@ -732,7 +732,7 @@ class _LotoPlayState extends State<LotoPlay> {
                 HapticFeedback.heavyImpact();
                 _g({'t': 'loto_check'});
               },
-              child: Text('📢 Quelqu’un a crié ! Vérifier', style: Pb.t(22, weight: 700, color: Pb.bg)),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text('📢 Quelqu’un a crié ? Vérifier', maxLines: 1, style: Pb.t(22, weight: 700, color: Pb.bg))),
             ),
           ),
         if (ph == 'draw' || ph == 'win') _pauseButton(),
@@ -953,6 +953,9 @@ class _LotoPlayState extends State<LotoPlay> {
               foregroundColor: Pb.text,
               side: BorderSide(color: Pb.text.withValues(alpha: .35), width: 1.5),
               padding: const EdgeInsets.symmetric(horizontal: 12),
+              // Le thème donne aux boutons une largeur minimale infinie (Size.fromHeight) : dans
+              // une rangée, le bouton ne s'affichait pas, et « Tirer une boule » non plus
+              minimumSize: const Size(64, 0),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(compact ? 26 : 34)),
             ),
             onPressed: (live['drawn'] as List? ?? const []).isEmpty
