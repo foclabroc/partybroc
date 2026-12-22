@@ -18,6 +18,9 @@ String fatTime(num ms) {
 int _ms(Map<String, dynamic> live, int side) => ((live['t'] as List?)?[side] as num?)?.toInt() ?? 0;
 bool _running(Map<String, dynamic> live, int side) => live['run'] == true && live.i('hand') == side;
 
+/// « Passe » : ni vert (Bon) ni rouge (Faux)
+const _passColor = Color(0xFFFFA24C);
+
 /// Chrono d'un duelliste : recalé à chaque message du serveur, redessiné 10 fois par seconde
 class FatClock extends StatefulWidget {
   const FatClock({super.key, required this.live, required this.side, required this.builder});
@@ -322,7 +325,7 @@ class FatTv extends StatelessWidget {
             ),
           ),
         Positioned(top: 26, left: 0, right: 0, child: Center(child: _pill(run ? '${_name(hand)}, à toi !' : (live['shown'] == true ? '⏸ Pause' : 'La main est à ${_name(hand)}'), Pb.bg, Pb.text, 42))),
-        // Bon : jusqu'au Top suivant. Faux : 3 secondes, la question suivante est déjà lancée
+        // Bon : jusqu'au Top suivant. Faux ou Passe : 3 secondes, la question suivante est déjà lancée
         if (last != null && !(last['ok'] == true && run))
           Positioned(
             bottom: 322,
@@ -335,7 +338,12 @@ class FatTv extends StatelessWidget {
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOutBack,
                 builder: (_, v, child) => Transform.scale(scale: v, child: child),
-                child: _Fade(on: run, child: _pill('${last['ok'] == true ? '✔ Bon !' : '✘ Faux ! C’était :'} ${last['text']}', last['ok'] == true ? Pb.green : Pb.red, Pb.bg, 46)),
+                child: _Fade(on: run, child: _pill(
+                  '${last['ok'] == true ? '✔ Bon !' : last['pass'] == true ? '⏭ Passe ! C’était :' : '✘ Faux ! C’était :'} ${last['text']}',
+                  last['ok'] == true ? Pb.green : last['pass'] == true ? _passColor : Pb.red,
+                  Pb.bg,
+                  46,
+                )),
               ),
             ),
           ),
@@ -766,7 +774,7 @@ class FatPlay extends StatelessWidget {
         ),
       ),
     );
-    void judge(bool ok) => _g('fat_judge', {'q': you.yi('q'), 'ok': ok});
+    void judge(bool ok, {bool pass = false}) => _g('fat_judge', {'q': you.yi('q'), 'ok': ok, if (pass) 'pass': true});
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 48, 14, 14),
       child: Column(
@@ -831,11 +839,32 @@ class FatPlay extends StatelessWidget {
               children: [
                 if (!run)
                   btn(shown ? '▶ TOP\non reprend' : '▶ TOP !', Pb.cyan, () => _g('fat_top'), size: 46)
-                else ...[
-                  btn('BON', Pb.green, () => judge(true)),
-                  const SizedBox(width: 10),
-                  btn('FAUX', Pb.red, () => judge(false)),
-                ],
+                else
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              btn('BON', Pb.green, () => judge(true)),
+                              const SizedBox(width: 10),
+                              btn('FAUX', Pb.red, () => judge(false)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Expanded(
+                          flex: 3,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [btn('PASSE', _passColor, () => judge(false, pass: true), size: 30)],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
@@ -844,7 +873,7 @@ class FatPlay extends StatelessWidget {
             height: 22,
             child: Text(
               run || last == null
-                  ? (run ? 'Faux ou « je passe » : le chrono continue' : 'Dis « Top ! » : la question s’affiche et le chrono part')
+                  ? (run ? 'Faux ou Passe : question suivante, le chrono continue' : 'Dis « Top ! » : la question s’affiche et le chrono part')
                   : (shown ? 'Chrono en pause' : 'Au tour de ${_name(hand)} : lance-le avec TOP'),
               textAlign: TextAlign.center,
               maxLines: 1,

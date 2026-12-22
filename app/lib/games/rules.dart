@@ -241,10 +241,10 @@ const gameRules = <String, (String, List<(String, List<String>)>)>{
         'Chacun a 60 ou 30 secondes. On répond à voix haute, le téléphone ne sert pas.',
         'Au « Top », la question s’affiche et le chrono de celui qui a la main descend.',
         'Bonne réponse : le chrono s’arrête et la main passe. Il faut un nouveau « Top » pour lancer l’adversaire.',
-        'Mauvaise réponse ou « je passe » : question suivante, et ton chrono continue.',
+        'Mauvaise réponse, ou « je passe » : question suivante, et ton chrono continue.',
       ]),
       ('L’animateur', [
-        'L’hôte lit les questions, voit les réponses et appuie sur Bon ou Faux.',
+        'L’hôte lit les questions, voit les réponses et appuie sur Bon, Faux ou Passe.',
         'Quand l’hôte joue, un autre joueur anime à sa place, puis il reprend.',
         'Annuler rattrape un mauvais appui, chronos compris.',
       ]),

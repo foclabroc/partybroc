@@ -3,7 +3,7 @@
 // un autre joueur prend le relais, puis il reprend. Chaque duelliste a son chrono :
 //   Top  → la question apparaît et le chrono de celui qui a la main descend
 //   Bon  → chrono arrêté, la main passe ; il faut un nouveau « Top » pour repartir
-//   Faux → même joueur, question suivante, le chrono continue
+//   Faux ou Passe → même joueur, question suivante, le chrono continue
 // Le premier à zéro est éliminé.
 import crypto from 'node:crypto';
 import { db } from '../db.js';
@@ -110,7 +110,7 @@ export class FatalGame extends BaseGame {
     this.shown = false;    // question visible de tous
     this.since = 0;
     this.undo = null;
-    this.last = null;      // { ok, text } : dernière réponse jugée
+    this.last = null;      // { ok, pass, text } : dernière réponse jugée
     this.bets = new Map();
   }
 
@@ -250,13 +250,13 @@ export class FatalGame extends BaseGame {
     this.changed();
   }
 
-  judge(ok) {
+  judge(ok, pass = false) {
     if (!this.run) return;
     const undo = { hand: this.hand, qi: this.qi, cur: this.cur, last: this.last };
     this.halt();
     if (this.t[this.hand] <= 0) return this.dead();
     this.undo = { ...undo, t: [...this.t] };
-    this.last = { ok, text: this.question().good };
+    this.last = { ok, pass, text: this.question().good };
     if (ok) this.hand = 1 - this.hand;
     this.nextQuestion();
     if (ok) this.shown = false; else this.go();
@@ -304,7 +304,7 @@ export class FatalGame extends BaseGame {
         if (m.t === 'fat_top' && !this.run) { this.go(); this.seq++; return this.changed(); }
         if (m.t === 'fat_pause' && this.run) { this.halt(); this.seq++; return this.changed(); }
         // q : la question jugée, pour ignorer un double appui
-        if (m.t === 'fat_judge' && m.q === this.qi && typeof m.ok === 'boolean') return this.judge(m.ok);
+        if (m.t === 'fat_judge' && m.q === this.qi && typeof m.ok === 'boolean') return this.judge(m.ok, !m.ok && m.pass === true);
         if (m.t === 'fat_undo') return this.cancel();
       }
       return;

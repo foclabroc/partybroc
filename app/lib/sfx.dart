@@ -150,7 +150,7 @@ class SfxDirector {
     final id = last == null ? null : Object.hash(last['ok'], last['text']);
     final run = live['run'] == true;
     if (id != null && id != _fatQ) {
-      Sfx.instance.play(last!['ok'] == true ? 'ding' : 'buzz');
+      Sfx.instance.play(last!['ok'] == true ? 'ding' : last['pass'] == true ? 'whoosh' : 'buzz');
     } else if (run) {
       Sfx.instance.play('whoosh', vol: .7);
     }
