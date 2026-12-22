@@ -2,6 +2,7 @@
 process.env.PB_FAST = '1';
 const assert = (await import('node:assert/strict')).default;
 const { FatalGame, FAT, spoken, roundName } = await import('../src/games/fatal.js');
+const { KIDS_7_10, KIDS_11_16 } = await import('../src/games/fatal_data.js');
 const { gameById } = await import('../src/games/index.js');
 let ok = 0;
 const step = (s) => { ok++; console.log('  ✔', s); };
@@ -94,6 +95,31 @@ try {
     assert.ok(g.anim !== was && !g.run, 'animateur déconnecté : relais, chrono arrêté');
     r.players.get(g.pair[0]).connected = false; g.onPlayerGone(); assert.equal(g.phase, 'duel', 'téléphone en veille : le duel continue');
     g.stop(); step('relais si l’animateur se déconnecte, téléphone en veille sans effet');
+  }
+  {
+    const all = [...KIDS_7_10, ...KIDS_11_16];
+    assert.equal(new Set(all.map((q) => q.question)).size, all.length, 'pas de doublon');
+    for (const q of all) assert.ok(q.category && /\?$/.test(q.question) && q.question.length < 110 && q.good && q.good.length < 45, q.question);
+    const { g: k, an, judge } = await make(3, { questions: 'Enfants 7-16 ans' });
+    k.draw(); an('fat_next'); an('fat_next'); const seen = new Set();
+    an('fat_top');
+    for (let i = 0; i < 40; i++) { assert.ok(k.question().level); seen.add(k.question().question); k.t = [6000, 6000]; judge(i % 2 === 0); if (!k.run) an('fat_top'); }
+    assert.equal(seen.size, 40, 'pas de répétition'); assert.ok(k.room.used.fatal_kids.size >= 40); k.stop();
+
+    const { g, say, an: an2, judge: j2 } = await make(4, { questions: 'Selon l’âge' });
+    g.draw(); const [a, b] = g.pair;
+    say('p1', 'fat_age', { pid: a }); assert.equal(g.ages.size, 0, 'hôte seulement');
+    say('p0', 'fat_age', { pid: a }); assert.equal(g.publicState().ages[a], 1);
+    say('p0', 'fat_age', { pid: b }); say('p0', 'fat_age', { pid: b }); say('p0', 'fat_age', { pid: b }); assert.equal(g.ages.get(b), 0, 'retour à adulte');
+    an2('fat_next'); an2('fat_next'); an2('fat_top');
+    for (let i = 0; i < 12; i++) {
+      assert.equal(g.question().level ?? 0, g.hand === 0 ? 1 : 0, 'chacun ses questions');
+      g.t = [6000, 6000]; const q = g.question(), h = g.hand;
+      j2(i % 3 !== 0); if (i === 4) { an2('fat_undo'); assert.ok(g.question() === q && g.hand === h, 'Annuler rend la même question'); }
+      if (!g.run) an2('fat_top');
+    }
+    g.stop();
+    step(`questions enfants (${KIDS_7_10.length} en 7-10 ans, ${KIDS_11_16.length} en 11-16 ans), chacun ses questions selon l’âge`);
   }
   console.log(`Duel fatal : ${ok} étapes OK`); process.exit(0);
 } catch (e) { console.error(e); process.exit(1); }

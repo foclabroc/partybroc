@@ -121,6 +121,7 @@ class FatTv extends StatelessWidget {
     final r = live.i('r'), d = live.i('d');
     final from = rounds.length > 3 ? rounds.length - 3 : 0;
     final bonus = live.pids('bonus').toSet();
+    final ages = (live['ages'] as Map?) ?? const {};
 
     Widget who(String? pid, {bool lost = false}) {
       final p = pid == null ? null : room.player(pid);
@@ -138,6 +139,11 @@ class FatTv extends StatelessWidget {
                 style: Pb.t(38, weight: 600).copyWith(decoration: lost ? TextDecoration.lineThrough : null, decorationColor: Pb.text),
               ),
             ),
+            if (pid != null && ages[pid] is num && ages[pid] != 0)
+              Padding(
+                padding: const EdgeInsets.only(left: 10, right: 6),
+                child: Text(ages[pid] == 1 ? '7-10 ans' : '11-16 ans', style: Pb.t(26, weight: 600, color: Pb.green)),
+              ),
             if (pid != null && bonus.contains(pid)) Text('+${live.i('bonusSec')} s', style: Pb.t(28, weight: 600, color: Pb.yellow)),
           ],
         ),
@@ -351,7 +357,7 @@ class FatTv extends StatelessWidget {
                 : Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('${Pb.categoryEmoji(live.s('category'))} ${live.s('category') ?? ''}', style: Pb.t(32, weight: 600, color: const Color(0xFF6B5AA5))),
+                      Text('${Pb.categoryEmoji(live.s('category'))} ${live.s('category') ?? ''}${_age(live.i('level'))}', style: Pb.t(32, weight: 600, color: const Color(0xFF6B5AA5))),
                       const SizedBox(height: 4),
                       Flexible(
                         child: Text(
@@ -369,6 +375,8 @@ class FatTv extends StatelessWidget {
       ],
     );
   }
+
+  static String _age(int level) => const ['', ' · 7-10 ans', ' · 11-16 ans'][level.clamp(0, 2)];
 
   static TextStyle _shadow(TextStyle s) => s.copyWith(
     color: Colors.white,
@@ -603,6 +611,29 @@ class FatPlay extends StatelessWidget {
         const SizedBox(height: 16),
         _big('Présenter le duel', () => _g('fat_next')),
         if (isHost && mine) ...[const SizedBox(height: 20), _relay()],
+        if (isHost && live['ages'] is Map) ...[
+          const SizedBox(height: 22),
+          Text('Questions selon l’âge', textAlign: TextAlign.center, style: Pb.t(16, weight: 600)),
+          Text('Touche un joueur : adulte, 7-10 ans, 11-16 ans', textAlign: TextAlign.center, style: Pb.t(14, color: Pb.muted)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final p in room.players.where((p) => p.bot == null))
+                if (((live['ages'] as Map)[p.pid] as num? ?? 0).toInt() case final age)
+                  FilterChip(
+                    label: Text('${p.emoji} ${p.name}${const ['', ' · 7-10', ' · 11-16'][age.clamp(0, 2)]}', style: Pb.t(15, weight: 600, color: age > 0 ? Pb.bg : Pb.text)),
+                    selected: age > 0,
+                    selectedColor: age == 1 ? Pb.green : Pb.cyan,
+                    backgroundColor: Pb.card,
+                    showCheckmark: false,
+                    onSelected: (_) => _g('fat_age', {'pid': p.pid}),
+                  ),
+            ],
+          ),
+        ],
         if (isHost) ...[
           const SizedBox(height: 22),
           Text('Coup de pouce : +${live.i('bonusSec')} s à chaque duel', textAlign: TextAlign.center, style: Pb.t(16, weight: 600)),

@@ -44,7 +44,8 @@ export const GAMES = [
     options: { temps: { label: 'Temps', values: DUEL.times, def: DUEL.defaultTime } } },
   { id: 'fatal',     title: 'Duel fatal', aka: 'Coup fatal', emoji: '⏱️', min: 3, cat: 'fun', ready: true, impl: FatalGame,
     pitch: 'Duels à voix haute : le premier chrono à zéro est éliminé !',
-    options: { chrono: { label: 'Chrono', values: FAT.chronos, def: FAT.chronos[0] } } },
+    options: { chrono: { label: 'Chrono', values: FAT.chronos, def: FAT.chronos[0] },
+      questions: { label: 'Questions', values: FAT.questions, def: FAT.questions[0] } } },
   { id: 'mime',      title: 'Mime express',     emoji: '🎭', min: 2, cat: 'fun', ready: true, impl: MimeGame,
     pitch: 'Mime le mot de ton téléphone, les autres devinent.',
     options: {

@@ -250,6 +250,7 @@ const gameRules = <String, (String, List<(String, List<String>)>)>{
       ]),
       ('Le tournoi', [
         'Duels tirés au sort jusqu’à la finale. Nombre impair : un joueur est qualifié d’office.',
+        'Questions normales, pour enfants (7-16 ans), ou selon l’âge : l’hôte indique l’âge des enfants et chacun reçoit des questions à son niveau.',
         'L’hôte peut donner un coup de pouce (+20 s ou +10 s) à certains, les enfants par exemple.',
       ]),
       ('Points', ['300 par duel gagné, 700 de plus pour le vainqueur du tournoi, 100 par bon pari.']),

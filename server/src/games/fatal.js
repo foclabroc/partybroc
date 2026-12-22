@@ -8,9 +8,11 @@
 import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { BaseGame, fastTimings, shuffle } from './common.js';
+import { KIDS_7_10, KIDS_11_16 } from './fatal_data.js';
 
 export const FAT = fastTimings({
   chronos: ['60 s', '30 s'],
+  questions: ['Normales', 'Enfants 7-16 ans', 'Selon l’âge'],
   introMs: 7000,
   idleMs: 15 * 60000,  // personne n'appuie plus sur rien : podium
   podiumMs: 25000,
@@ -30,6 +32,14 @@ const SPARE = [
 // À voix haute, pas de choix proposés : on écarte « Lequel de ces… » et les plus difficiles
 export const spoken = (q) => q.difficulty !== 3 && !/\b(lequel|laquelle|lesquels|lesquelles|parmi|de ces)\b/i.test(q.question);
 
+// Questions pour enfants pas encore posées ce soir (tout a servi : on repart de zéro)
+function kids(room, list) {
+  const used = (room.used.fatal_kids ??= new Set());
+  let free = list.filter((q) => !used.has(q.question));
+  if (free.length < 25) { for (const q of list) used.delete(q.question); free = [...list]; }
+  return shuffle([...free]);
+}
+
 export function roundName(left) {
   if (left <= 2) return 'Finale';
   if (left <= 4) return 'Demi-finale';
@@ -41,6 +51,9 @@ export class FatalGame extends BaseGame {
   static id = 'fatal';
 
   static async create(room, opts, hooks) {
+    const mode = FAT.questions.includes(opts?.questions) ? opts.questions : FAT.questions[0];
+    const sec = opts?.chrono === FAT.chronos[1] ? 30 : 60;
+    if (mode === FAT.questions[1]) return new FatalGame(room, { 0: kids(room, [...KIDS_7_10, ...KIDS_11_16]) }, sec, hooks);
     const rows = await db.quizQuestions(1000, [...(room.usedQuiz ?? [])]);
     let list = (rows ?? []).filter(spoken);
     if (list.length < 100) { // presque tout a servi ce soir : on repart de zéro
@@ -48,15 +61,20 @@ export class FatalGame extends BaseGame {
       if (all.length > list.length) list = all;
     }
     if (!list.length) list = shuffle([...SPARE]);
-    const sec = opts?.chrono === FAT.chronos[1] ? 30 : 60;
-    return new FatalGame(room, list, sec, hooks);
+    const byAge = mode === FAT.questions[2];
+    // Un paquet par niveau : 0 = adulte, 1 = 7-10 ans, 2 = 11-16 ans
+    return new FatalGame(room, byAge ? { 0: list, 1: kids(room, KIDS_7_10), 2: kids(room, KIDS_11_16) } : { 0: list }, sec, hooks, { byAge });
   }
 
-  constructor(room, list, sec, hooks) {
+  constructor(room, pools, sec, hooks, { byAge = false } = {}) {
     super(room, hooks);
     this.podiumMs = FAT.podiumMs;
-    this.list = list;
-    this.qi = 0;
+    this.pools = pools;
+    this.byAge = byAge;
+    // Âges choisis par l'hôte (« Selon l'âge »), gardés pour les parties suivantes de la soirée
+    this.ages = (room.used.fatal_ages ??= new Map());
+    this.qi = 0;           // numéro de la question en cours
+    this.cur = null;
     this.sec = sec;
     this.full = process.env.PB_FAST ? sec * 100 : sec * 1000;
     this.bonusMs = Math.round(this.full / 3); // +20 s sur 60, +10 s sur 30
@@ -164,17 +182,25 @@ export class FatalGame extends BaseGame {
   toDuel() {
     this.phase = 'duel';
     this.gains.clear();
+    this.nextQuestion();
     this.idle();
     this.changed();
   }
 
-  question() { return this.list[this.qi % this.list.length]; }
+  question() { return this.cur; }
 
+  // Question suivante, au niveau de celui qui a la main
   nextQuestion() {
-    const q = this.question();
-    if (q.id != null) this.room.usedQuiz?.add(q.id);
+    const pool = this.pools[this.byAge ? this.ages.get(this.pair[this.hand]) ?? 0 : 0];
+    this.cur = pool.shift();
+    pool.push(this.cur); // tout a servi : on recommence
     this.qi++;
-    if (this.qi % this.list.length === 0) shuffle(this.list);
+  }
+
+  // Posée pour de vrai : pas deux fois dans la soirée
+  markUsed() {
+    if (this.cur.id != null) this.room.usedQuiz?.add(this.cur.id);
+    else if (this.cur.level) (this.room.used.fatal_kids ??= new Set()).add(this.cur.question);
   }
 
   // Arrête le chrono en décomptant le temps passé
@@ -188,6 +214,7 @@ export class FatalGame extends BaseGame {
   go() {
     this.run = true;
     this.shown = true;
+    this.markUsed();
     this.since = Date.now();
     this.schedule(this.t[this.hand], () => this.dead());
   }
@@ -206,7 +233,6 @@ export class FatalGame extends BaseGame {
     this.rounds[this.r].duels[this.d].w = w;
     this.addPoints(w, FAT.winPoints);
     for (const [pid, on] of this.bets) if (on === w) this.addPoints(pid, FAT.betPoints);
-    if (this.shown) this.nextQuestion();
     this.phase = 'out';
     this.seq++;
     this.idle();
@@ -215,13 +241,14 @@ export class FatalGame extends BaseGame {
 
   judge(ok) {
     if (!this.run) return;
-    const undo = { hand: this.hand, qi: this.qi, last: this.last };
+    const undo = { hand: this.hand, qi: this.qi, cur: this.cur, last: this.last };
     this.halt();
     if (this.t[this.hand] <= 0) return this.dead();
     this.undo = { ...undo, t: [...this.t] };
     this.last = { ok, text: this.question().good };
+    if (ok) this.hand = 1 - this.hand;
     this.nextQuestion();
-    if (ok) { this.hand = 1 - this.hand; this.shown = false; } else this.go();
+    if (ok) this.shown = false; else this.go();
     this.seq++;
     this.changed();
   }
@@ -241,6 +268,11 @@ export class FatalGame extends BaseGame {
       if (this.phase === 'draw') {
         if (m.t === 'fat_bonus' && host && this.entered.includes(m.pid)) {
           if (!this.bonus.delete(m.pid)) this.bonus.add(m.pid);
+          return this.changed();
+        }
+        // Âge d'un joueur : adulte → 7-10 ans → 11-16 ans → adulte
+        if (m.t === 'fat_age' && host && this.byAge && typeof m.pid === 'string' && this.here(m.pid)) {
+          this.ages.set(m.pid, ((this.ages.get(m.pid) ?? 0) + 1) % 3);
           return this.changed();
         }
         if (m.t === 'fat_next' && boss) return this.toBets();
@@ -305,12 +337,13 @@ export class FatalGame extends BaseGame {
       round: this.rounds[this.r].name, anim: this.anim, pair: this.pair, t, hand: this.hand, run: this.run, seq: this.seq,
       bonus: [...this.bonus], bonusSec: Math.round(this.sec / 3),
     });
+    if (this.byAge) s.ages = Object.fromEntries(this.ages);
     if (this.phase === 'draw') Object.assign(s, { rounds: this.rounds, r: this.r, d: this.d });
     if (this.phase === 'bet') s.bets = [...this.bets.keys()]; // qui a parié, pas sur qui
     if (this.phase === 'duel') {
       s.shown = this.shown;
       s.last = this.last;
-      if (this.shown && this.run) { const q = this.question(); s.category = q.category; s.question = q.question; } // jamais la réponse ; cachée en pause
+      if (this.shown && this.run) { const q = this.question(); s.category = q.category; s.question = q.question; s.level = q.level ?? 0; } // jamais la réponse ; cachée en pause
     }
     if (this.phase === 'out') { s.winner = this.pair[1 - this.hand]; s.final = this.rounds[this.r].name === 'Finale'; }
     return s;
