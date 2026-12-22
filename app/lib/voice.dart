@@ -161,7 +161,7 @@ class VoiceDirector {
     final id = live['id'] as String? ?? '';
     final phase = live['phase'] as String? ?? '';
     // repeat : « Je répète » de l'hôte au Loto (la dernière boule est redite)
-    final key = '$id-${live['index'] ?? ''}-${live['turn'] ?? ''}-$phase-${live['repeat'] ?? ''}';
+    final key = '$id-${live['index'] ?? ''}-${live['turn'] ?? ''}-$phase-${live['repeat'] ?? ''}-${(live['checked'] as Map?)?['no'] ?? ''}';
     if (key == _key) return;
     _key = key;
     final text = _line(room, live, id, phase, name);
@@ -319,7 +319,15 @@ class VoiceDirector {
         if (phase == 'scored' && e is Map && e['k'] == 'yams' && (e['v'] as num? ?? 0) > 0) return 'Yams ! Bravo ${name(e['pid'])} !';
       case 'loto':
         if (phase == 'choose') return 'Choisissez vos cartons sur votre téléphone !';
-        if (phase == 'check') return 'On vérifie !';
+        if (phase == 'check') {
+          // Carton imprimé vérifié par son numéro
+          final c = live['checked'];
+          if (c is! Map) return 'On vérifie !';
+          final miss = [for (final n in (c['missing'] as List? ?? const [])) '$n'];
+          if (c['ok'] == true) return 'Carton ${c['no']} : c’est gagné !';
+          if (miss.length > 4) return 'Carton ${c['no']} : pas encore ! Il manque ${miss.length} numéros.';
+          return 'Carton ${c['no']} : pas encore ! Il manque le ${miss.length == 1 ? miss.first : '${miss.sublist(0, miss.length - 1).join(', le ')} et le ${miss.last}'}.';
+        }
         if (phase == 'draw' && live['last'] is num) {
           // « Le 22 ! 2 et 2. Les deux canards. »
           final n = (live['last'] as num).toInt();

@@ -132,6 +132,42 @@ try {
   }
 
   {
+    // Vérification automatique d'un carton imprimé
+    const g = offline(['a', 'b'], { mode: 'Cartons papier' });
+    const host = g.room.players.get('a'), other = g.room.players.get('b');
+    const say = (p, no) => g.onMessage(p, { t: 'loto_carton', no });
+    const [l1, l2] = cartonOf(17).map((r) => r.filter(Boolean));
+    const put = (...ns) => { for (const n of ns) { g.drawn.push(n); g.drawnSet.add(n); } };
+    const out = Array.from({ length: 90 }, (_, i) => i + 1).filter((n) => !cartonOf(17).flat().includes(n));
+    g.phase = 'draw';
+    put(...l1.slice(0, 4), out[0]);
+    say(host, 17); assert.equal(g.publicState().checked, null, 'seulement pendant une vérification');
+    g.check();
+    say(other, 17); assert.equal(g.publicState().checked, null, 'l’hôte seulement');
+    for (const bad of [0, 301, 1.5, '17', undefined]) { say(host, bad); assert.equal(g.publicState().checked, null); }
+    say(host, 17);
+    let c = g.publicState().checked;
+    assert.deepEqual([c.no, c.ok, c.lines, c.missing], [17, false, 0, [l1[4]]]);
+    say(host, null); assert.equal(g.publicState().checked, null);
+    say(host, 17); g.verdict(false); assert.equal(g.publicState().checked, null);
+    clearTimeout(g.timer);
+    put(l1[4], out[1], out[2]);
+    g.check(); assert.equal(g.publicState().checked, null, 'nouvelle vérification : rien d’affiché');
+    say(host, 17); c = g.publicState().checked;
+    assert.deepEqual([c.ok, c.lines, c.missing, c.ago], [true, 1, [], 2], 'gagné depuis 2 boules');
+    g.verdict(true, '');
+    assert.deepEqual(g.winners[0].names, ['Carton N° 017']);
+    // Deux lignes
+    g.phase = 'draw'; g.stage = 1; clearTimeout(g.timer);
+    put(...l2.slice(0, 3)); g.check(); say(host, 17);
+    assert.deepEqual(g.publicState().checked.missing, l2.slice(3)); assert.equal(g.publicState().checked.lines, 1);
+    g.verdict(false); clearTimeout(g.timer); put(...l2.slice(3)); g.check(); say(host, 17);
+    c = g.publicState().checked; assert.deepEqual([c.ok, c.ago], [true, 0]);
+    g.stop();
+    step('Cartons papier : numéro tapé par l’hôte, « gagné » ou numéros manquants');
+  }
+
+  {
     // Tirage à la main (cartons papier par défaut), puis automatique réglé par l'hôte
     const g = offline(['a'], { mode: 'Cartons papier' });
     let finished = false;

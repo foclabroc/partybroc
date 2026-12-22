@@ -101,14 +101,19 @@ class SfxDirector {
     final phase = live?['phase'] as String?;
     // Duel fatal : un son à chaque action de l'animateur (seq)
     final fatSeq = live?['id'] == 'fatal' && phase == 'duel' ? '${live!['seq']}' : '';
-    final key = live == null ? null : '${live['id']}-${live['index'] ?? live['turn'] ?? ''}-$phase$fatSeq';
+    // Loto : carton imprimé vérifié
+    final checked = live?['id'] == 'loto' && phase == 'check' ? live!['checked'] as Map? : null;
+    final lotoNo = checked == null ? '' : '-${checked['no']}';
+    final key = live == null ? null : '${live['id']}-${live['index'] ?? live['turn'] ?? ''}-$phase$fatSeq$lotoNo';
     if (key == _phaseKey) return;
     _phaseKey = key;
     _clearTicks();
     if (live == null || phase == null) return;
 
     final endsIn = (live['endsIn'] as num?)?.toInt() ?? 0;
-    if (live['id'] == 'fatal' && (phase == 'duel' || phase == 'out')) {
+    if (checked != null) {
+      Sfx.instance.play(checked['ok'] == true ? 'ding' : 'buzz');
+    } else if (live['id'] == 'fatal' && (phase == 'duel' || phase == 'out')) {
       _fatal(live, phase);
     } else if (_askPhases.contains(phase) && live['id'] == 'blindtest') {
       // Blind test : rien par-dessus l'extrait

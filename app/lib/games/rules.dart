@@ -288,7 +288,7 @@ const gameRules = <String, (String, List<(String, List<String>)>)>{
         'La TV tire les boules une à une : l’hôte appuie sur « Tirer une boule », ou met le tirage en automatique (de 4 à 20 secondes entre deux boules). « Je répète » fait redire la dernière boule.',
         'Marquage « À la main » : touche les numéros sortis sur tes cartons, puis appuie sur le gros bouton pour annoncer ta ligne ou ton carton plein. Une fausse annonce te bloque 5 secondes.',
         'Marquage « Automatique » : tout se coche tout seul.',
-        'Mode « Cartons papier » : on joue avec de vrais cartons, l’hôte vérifie quand quelqu’un crie.',
+        'Mode « Cartons papier » : on joue avec de vrais cartons, l’hôte vérifie quand quelqu’un crie. Carton imprimé de PartyBroc : il tape son numéro (N° 017/300) et la TV dit si c’est gagné.',
       ]),
       ('Prix', [
         'Une ligne : 300 points. Deux lignes : 500. Carton plein : 1000.',

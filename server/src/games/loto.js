@@ -16,7 +16,8 @@
 // Pause de l'hôte (`game_pause`) : tout s'arrête, le minuteur reprend où il en était.
 // Mode « Cartons papier » : on joue avec de vrais cartons, sans téléphone. La TV tire les
 // boules, seul l'hôte agit : quand quelqu'un crie, « Vérifier » (`loto_check`) arrête le
-// tirage et la TV montre les numéros sortis ; puis `loto_verdict {ok, name}` (gagnant, avec
+// tirage et la TV montre les numéros sortis ; `loto_carton {no}` vérifie
+// tout seul un carton imprimé de la série ; puis `loto_verdict {ok, name}` (gagnant, avec
 // son prénom tapé par l'hôte) ou faux (le tirage reprend). Pas de points, les gagnants
 // s'affichent à la fin.
 import crypto from 'node:crypto';
@@ -164,6 +165,17 @@ function missingFor(grid, drawn, lines) {
   return miss.slice(0, lines).reduce((a, b) => a + b, 0);
 }
 
+// Carton imprimé de la série vérifié avec les boules sorties, dans l'ordre. `missing` : les numéros
+// qui manquent dans les lignes les plus avancées ; `ago` : boules sorties depuis que c'était gagné.
+export function checkCarton(no, drawn, lines) {
+  const grid = cartonOf(no);
+  const when = grid.map((row) => Math.max(...row.filter(Boolean).map((n) => { const i = drawn.indexOf(n); return i < 0 ? Infinity : i; }))).sort((a, b) => a - b);
+  const set = new Set(drawn);
+  const missing = grid.map((row) => row.filter((n) => n && !set.has(n))).sort((a, b) => a.length - b.length).slice(0, lines).flat().sort((a, b) => a - b);
+  const ok = missing.length === 0;
+  return { no, grid, ok, lines: fullLines(grid, set), missing, ago: ok ? drawn.length - 1 - when[lines - 1] : 0 };
+}
+
 export class LotoGame extends BaseGame {
   static id = 'loto';
 
@@ -186,6 +198,7 @@ export class LotoGame extends BaseGame {
     this.speed = SPEED_MS[opts.vitesse] ?? SPEED_MS[LOTO.defaultSpeed];
     if (process.env.PB_FAST) this.speed = Math.round(this.speed / 10);
     this.paper = opts.mode === 'Cartons papier';
+    this.checked = null;            // carton imprimé en cours de vérification
     // Habillage de la TV et des cartons (Noël : thème doré + musiques de Noël sur la TV)
     this.theme = opts.theme === 'Noël' ? 'noel' : 'normal';
     this.auto = !this.paper && opts.marquage === 'Automatique';
@@ -418,9 +431,19 @@ export class LotoGame extends BaseGame {
     }
     clearTimeout(this.timer);
     this.phase = 'check';
+    this.checked = null;
     this.duration = 0;
     this.deadline = Date.now();
     this.note('check');
+    this.changed();
+  }
+
+  // L'hôte a tapé le numéro d'un carton imprimé (N° 017/300) : la TV le montre avec le résultat
+  carton(no) {
+    if (!this.paper || this.phase !== 'check') return;
+    if (no === null) this.checked = null;
+    else if (Number.isInteger(no) && no >= 1 && no <= SERIES) this.checked = checkCarton(no, this.drawn, this.prize.lines);
+    else return;
     this.changed();
   }
 
@@ -428,7 +451,8 @@ export class LotoGame extends BaseGame {
     if (!this.paper || this.phase !== 'check') return;
     if (ok) {
       const clean = typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
-      return this.win([], clean || null);
+      // Sans prénom, un carton vérifié et gagnant donne son numéro
+      return this.win([], clean || (this.checked?.ok ? `Carton N° ${String(this.checked.no).padStart(3, '0')}` : null));
     }
     this.note('nope');
     this.phase = 'draw';
@@ -498,6 +522,7 @@ export class LotoGame extends BaseGame {
     if (m.t === 'loto_ready') return this.setReady(p);
     if (m.t === 'game_pause' && p.pid === this.room.hostPid) return this.togglePause();
     if (m.t === 'loto_check' && p.pid === this.room.hostPid) return this.check();
+    if (m.t === 'loto_carton' && p.pid === this.room.hostPid) return this.carton(m.no);
     if (m.t === 'loto_verdict' && p.pid === this.room.hostPid) return this.verdict(m.ok === true, m.name);
     if (m.t === 'loto_draw' && p.pid === this.room.hostPid) return this.drawNow();
     if (m.t === 'loto_auto' && p.pid === this.room.hostPid) return this.setAuto(m.on, m.s);
@@ -567,6 +592,7 @@ export class LotoGame extends BaseGame {
       repeat: this.repeat,
       partie: this.prizes.length === 1 ? 'plein' : 'classique',
       paper: this.paper,
+      checked: this.phase === 'check' ? this.checked : null,
       theme: this.theme,
       autoDraw: this.autoDraw,
       autoS: Math.round(this.speed / 1000),

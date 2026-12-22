@@ -385,7 +385,7 @@ class LotoTv extends StatelessWidget {
         foot: 'L’hôte reprendra la partie',
       );
 
-  Widget _checkPanel(Set<int> drawn, int? last, Map? prize, bool noel) => _bigBoard(
+  Widget _checkPanel(Set<int> drawn, int? last, Map? prize, bool noel) => live['checked'] is Map ? _checkedCarton(live['checked'] as Map, drawn, prize, noel) : _bigBoard(
         drawn,
         last,
         noel: noel,
@@ -396,6 +396,32 @@ class LotoTv extends StatelessWidget {
         ],
         foot: 'Compare le carton avec le tableau',
       );
+
+  // Carton imprimé dont l'hôte a tapé le numéro : le carton en grand et le résultat
+  Widget _checkedCarton(Map c, Set<int> drawn, Map? prize, bool noel) {
+    final ok = c['ok'] == true;
+    final miss = [for (final n in (c['missing'] as List? ?? const [])) (n as num).toInt()];
+    final ago = (c['ago'] as num?)?.toInt() ?? 0;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(ok ? '✔ C’est gagné !' : '✘ Pas encore !', style: Pb.t(104, weight: 700, color: ok ? Pb.green : Pb.red, height: 1.1)),
+      if (prize != null) Text('${prize['title']} · carton N° ${'${c['no']}'.padLeft(3, '0')}', style: Pb.t(42, weight: 600, color: Pb.yellow)),
+      const SizedBox(height: 26),
+      LotoCarton(key: ValueKey('chk${c['no']}'), grid: _grid(c['grid']), no: (c['no'] as num).toInt(), series: live.i('series'), marks: drawn, width: 1080),
+      const SizedBox(height: 30),
+      SizedBox(
+        height: 110,
+        child: ok
+            ? Center(child: Text(ago == 0 ? 'Sur la dernière boule !' : 'Gagné depuis $ago boule${ago > 1 ? 's' : ''}', style: Pb.t(44, weight: 600)))
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('Il manque  ', style: Pb.t(48, weight: 600)),
+                  for (final n in miss) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: LotoBall(n: n, size: 100)),
+                ]),
+              ),
+      ),
+    ]);
+  }
 
   Widget _bigBoard(Set<int> drawn, int? last, {required List<Widget> head, required String foot, bool noel = false}) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
@@ -615,10 +641,12 @@ class _LotoPlayState extends State<LotoPlay> {
 
   void _g(Map<String, dynamic> m) => widget.send({'t': 'game_msg', 'm': m});
   final _winner = TextEditingController();
+  final _carton = TextEditingController();
 
   @override
   void dispose() {
     _winner.dispose();
+    _carton.dispose();
     super.dispose();
   }
 
@@ -681,10 +709,13 @@ class _LotoPlayState extends State<LotoPlay> {
         if (prize != null) Padding(padding: const EdgeInsets.only(right: 44), child: Text('On joue : ${prize['title']}', style: Pb.t(22, weight: 700, color: Pb.yellow))),
         Text('Boule ${(live['drawn'] as List? ?? const []).length} / 90 · cartons papier', style: Pb.t(15, color: Pb.muted)),
         const Spacer(),
+        // L'hôte qui vérifie : la place va au carton
+        if (!(widget.isHost && ph == 'check')) ...[
         Center(child: last == null ? const SizedBox(height: 180) : LotoBall(n: last, size: 180)),
         if (live.s('nick') != null) ...[const SizedBox(height: 8), Text('« ${live.s('nick')} »', textAlign: TextAlign.center, style: Pb.t(20, weight: 600, color: Pb.yellow))],
         const SizedBox(height: 12),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (final n in recent) Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: LotoBall(n: n, size: 44))]),
+        ],
         if (live['paused'] == true) ...[
           const SizedBox(height: 12),
           Text('Pause', textAlign: TextAlign.center, style: Pb.t(22, weight: 700, color: Pb.yellow)),
@@ -694,8 +725,10 @@ class _LotoPlayState extends State<LotoPlay> {
         if (!widget.isHost)
           Text('Marque tes numéros sur ton carton. Tu as gagné ? Crie-le, l’hôte vérifie !', textAlign: TextAlign.center, style: Pb.t(16, color: Pb.muted))
         else if (ph == 'check') ...[
-          Text('Vérifiez le carton avec les numéros sortis sur la TV', textAlign: TextAlign.center, style: Pb.t(16, color: Pb.muted)),
-          const SizedBox(height: 10),
+          ..._cartonCheck(),
+          const SizedBox(height: 14),
+          // Carton vérifié et pas gagnant : rien à valider
+          if ((live['checked'] as Map?)?['ok'] != false) ...[
           TextField(
             controller: _winner,
             maxLength: 24,
@@ -716,6 +749,7 @@ class _LotoPlayState extends State<LotoPlay> {
             ),
           ),
           const SizedBox(height: 8),
+          ],
           SizedBox(
             height: 54,
             child: OutlinedButton(
@@ -738,6 +772,72 @@ class _LotoPlayState extends State<LotoPlay> {
         if (ph == 'draw' || ph == 'win') _pauseButton(),
       ]),
     );
+  }
+
+  // Hôte : numéro d'un carton imprimé de la série → vérifié tout seul, montré sur la TV
+  List<Widget> _cartonCheck() {
+    final series = widget.live.i('series');
+    final c = widget.live['checked'] as Map?;
+    void verify() {
+      final no = int.tryParse(_carton.text.trim());
+      if (no == null || no < 1 || no > series) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('Tape un numéro de carton entre 1 et $series')));
+        return;
+      }
+      FocusScope.of(context).unfocus();
+      HapticFeedback.mediumImpact();
+      _g({'t': 'loto_carton', 'no': no});
+      _carton.clear();
+    }
+
+    final miss = [for (final n in (c?['missing'] as List? ?? const [])) '$n'];
+    final ago = (c?['ago'] as num?)?.toInt() ?? 0;
+    return [
+      if (c == null)
+        Text('Carton imprimé de PartyBroc : tape son numéro.\nAutre carton : comparez avec la TV.', textAlign: TextAlign.center, style: Pb.t(16, color: Pb.muted))
+      else ...[
+        Text(
+          c['ok'] == true ? '✔ C’est gagné !' : '✘ Pas encore !',
+          textAlign: TextAlign.center,
+          style: Pb.t(30, weight: 700, color: c['ok'] == true ? Pb.green : Pb.red),
+        ),
+        Text(
+          c['ok'] == true ? (ago == 0 ? 'Sur la dernière boule' : 'Gagné depuis $ago boule${ago > 1 ? 's' : ''}') : 'Il manque : ${miss.join(', ')}',
+          textAlign: TextAlign.center,
+          style: Pb.t(17, weight: 600),
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (_, box) => Center(
+            child: LotoCarton(
+              grid: _grid(c['grid']),
+              no: (c['no'] as num).toInt(),
+              series: series,
+              marks: {for (final n in (widget.live['drawn'] as List? ?? const [])) (n as num).toInt()},
+              width: box.maxWidth.clamp(200.0, 360.0),
+            ),
+          ),
+        ),
+      ],
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _carton,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)],
+            decoration: InputDecoration(hintText: c == null ? 'N° du carton (ex. 17)' : 'Un autre carton'),
+            onSubmitted: (_) => verify(),
+          ),
+        ),
+        const SizedBox(width: 10),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 52), backgroundColor: Pb.yellow, foregroundColor: Pb.bg),
+          onPressed: verify,
+          child: Text('Vérifier', style: Pb.t(18, weight: 700, color: Pb.bg)),
+        ),
+      ]),
+    ];
   }
 
   Widget _cartons({required bool interactive}) {
