@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { config } from './config.js';
 import { db } from './db.js';
 import { GAMES, gameById } from './games/index.js';
+import { settings } from './settings.js';
 
 // Consonnes seulement : pas de mot gênant possible, pas de 0/O ou 1/I
 const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -115,7 +116,7 @@ export class Room {
     this.players = new Map();       // pid -> Player
     this.hostPid = null;
     this.phase = 'lobby';
-    this.selectedGame = GAMES[0].id;
+    this.selectedGame = (GAMES.find((g) => !settings.isHidden(g.id)) ?? GAMES[0]).id;
     this.createdAt = Date.now();
     this.idleSince = Date.now();
     this.maxSeen = 0;
@@ -152,7 +153,7 @@ export class Room {
       hostPid: this.hostPid,
       tvConnected: this.tvs.size > 0,
       selectedGame: this.selectedGame,
-      games: GAMES.map((g) => ({ id: g.id, title: g.title, aka: g.aka || '', emoji: g.emoji, min: g.min, ready: g.ready, pitch: g.pitch, cat: g.cat, options: g.options || {}, bots: this.botsPlay(g) })),
+      games: this.gamesShown().map((g) => ({ id: g.id, title: g.title, aka: g.aka || '', emoji: g.emoji, min: g.min, ready: g.ready, pitch: g.pitch, cat: g.cat, options: g.options || {}, bots: this.botsPlay(g) })),
       options: this.options[this.selectedGame] || {},
       game: this.game ? this.game.publicState() : null,
       teams: this.teams.on ? this.teamsView() : null,
@@ -164,6 +165,11 @@ export class Room {
         .sort((a, b) => a.joinedAt - b.joinedAt)
         .map((p) => p.publicView(this.code)),
     };
+  }
+
+  // Jeux proposés : sans ceux masqués dans /admin (sauf s'ils sont en cours dans ce salon)
+  gamesShown() {
+    return GAMES.filter((g) => !settings.isHidden(g.id) || g.id === this.selectedGame || g.id === this.gameId || this.soiree?.games.includes(g.id));
   }
 
   // Salon permanent : nouveau jour (6 h du matin) → les scores du jour repartent de zéro
@@ -347,7 +353,7 @@ export class Room {
 
   async startSoiree(list) {
     if (this.game || this.soiree) throw new Error('Une partie est déjà en cours');
-    const games = [...new Set(list)].filter((id) => gameById(id)?.ready).slice(0, SOIREE.maxGames);
+    const games = [...new Set(list)].filter((id) => gameById(id)?.ready && !settings.isHidden(id)).slice(0, SOIREE.maxGames);
     if (games.length < 2) throw new Error('Choisis au moins 2 jeux pour la soirée');
     const tooFew = games.map(gameById).find((g) => this.playersFor(g) < g.min);
     if (tooFew) throw new Error(`${tooFew.title} : il faut au moins ${tooFew.min} joueurs`);

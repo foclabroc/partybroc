@@ -1,4 +1,5 @@
 // PartyBroc : serveur HTTP (site + photos de profil) et WebSocket (/ws).
+import './journal.js'; // en premier : garde les dernières lignes du journal pour /admin
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +15,8 @@ import {
 import {
   permCode, isPermCode, checkPassword, hashPassword, passwordOk, newToken, sha, blocked, failed, mayCreate,
 } from './perm.js';
+import { adminHttp } from './admin.js';
+import { settings } from './settings.js';
 
 const rooms = new RoomManager();
 
@@ -62,6 +65,7 @@ const server = http.createServer((req, res) => {
 
 function handleHttp(req, res) {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) { adminHttp(req, res, url, { rooms }); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
 
   if (url.pathname === '/health') {
@@ -430,7 +434,7 @@ const handlers = {
 
   select_game(ws, m) {
     const { room, player: p } = ws.ctx;
-    if (!p || room.hostPid !== p.pid || !gameById(m.game) || room.game) return;
+    if (!p || room.hostPid !== p.pid || !gameById(m.game) || settings.isHidden(m.game) || room.game) return;
     room.selectedGame = m.game;
     room.showRules(true);
     room.broadcast();

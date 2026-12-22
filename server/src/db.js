@@ -22,6 +22,26 @@ async function q(sql, params) {
 export const db = {
   enabled: () => pool !== null,
 
+  // Page /admin : ici les erreurs remontent (affichées dans la page) au lieu d'être avalées
+  async run(sql, params) {
+    if (!pool) throw Object.assign(new Error('Pas de base de données'), { code: 'NO_DB' });
+    return pool.query(sql, params);
+  },
+
+  async tx(fn) {
+    if (!pool) throw Object.assign(new Error('Pas de base de données'), { code: 'NO_DB' });
+    const c = await pool.connect();
+    try {
+      await c.query('begin');
+      const r = await fn(c);
+      await c.query('commit');
+      return r;
+    } catch (e) {
+      await c.query('rollback').catch(() => {});
+      throw e;
+    } finally { c.release(); }
+  },
+
   async check() {
     const r = await q('select 1 as ok');
     return r !== null;

@@ -19,3 +19,7 @@ __pycache__/
 
 # Clé TMDB (Quiz cinéma)
 tmdb.key
+
+# Page /admin : empreinte du mot de passe et réglages
+admin.json
+admin.json.tmp

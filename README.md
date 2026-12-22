@@ -115,13 +115,15 @@ PartyBroc s'installe sur un PC Windows qui reste allumé : base PostgreSQL, serv
 |---|---|
 | 1. Prérequis | PostgreSQL 17, Node.js 20 ou plus, NSSM, Caddy, Git |
 | 2. Dépôt | `git clone https://github.com/foclabroc/partybroc.git C:\partybroc` |
-| 3. Base | créer la base `party` et le rôle `partybroc` (`sql/00_creer_base.sql`), puis lancer les fichiers `sql/01_` à `15_` |
+| 3. Base | créer la base `party` et le rôle `partybroc` (`sql/00_creer_base.sql`), puis lancer les fichiers `sql/01_` à `18_` |
 | 4. Service | `npm ci --omit=dev` dans `server/`, puis service NSSM `partybroc` (port 4100, `PB_WEB_DIR`, `PB_DB_URL`) |
 | 5. Site | double-clic sur **`Mettre a jour.cmd`** : télécharge le site compilé, met à jour le code, redémarre le service |
 | 6. HTTPS | un bloc `reverse_proxy 127.0.0.1:4100` dans le Caddyfile |
 | 7. Facultatif | clé TMDB gratuite dans `C:\partybroc\tmdb.key` pour le Quiz cinéma |
 
 Pas à pas complet : **[docs/INSTALL.md](docs/INSTALL.md)**. Appli Android TV : **[docs/TV.md](docs/TV.md)**.
+
+**Administrer** : la page `/admin` (PC ou téléphone, avec mot de passe) montre les salons en cours et permet de modifier les questions, les salons permanents, les expressions du Loto et les jeux proposés ; statistiques comprises. Voir [docs/INSTALL.md](docs/INSTALL.md).
 
 **Mettre à jour** : double-clic sur `Mettre a jour.cmd` dans le dossier de PartyBroc. Si une version apporte un nouveau fichier SQL, il est indiqué dans les notes de version ; on le lance avec `psql` comme les autres (tous les fichiers SQL sont relançables). Les applis Android proposent leur mise à jour toutes seules.
 

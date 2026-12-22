@@ -32,6 +32,16 @@ const SPARE = [
 // À voix haute, pas de choix proposés : on écarte « Lequel de ces… » et les plus difficiles
 export const spoken = (q) => q.difficulty !== 3 && !/\b(lequel|laquelle|lesquels|lesquelles|parmi|de ces)\b/i.test(q.question);
 
+// Questions enfants : celles de la base (sql/18_admin.sql, modifiables dans /admin), sinon celles du code
+async function kidsLists() {
+  const rows = await db.randomContent('pb_fatal_kids', 'level, category, question, good', 5000, []);
+  const of = (level, spare) => {
+    const l = (rows ?? []).filter((r) => r.level === level).map((r) => ({ ...r, id: null }));
+    return l.length ? l : spare;
+  };
+  return [of(1, KIDS_7_10), of(2, KIDS_11_16)];
+}
+
 // Questions pour enfants pas encore posées ce soir (tout a servi : on repart de zéro)
 function kids(room, list) {
   const used = (room.used.fatal_kids ??= new Set());
@@ -53,7 +63,7 @@ export class FatalGame extends BaseGame {
   static async create(room, opts, hooks) {
     const mode = FAT.questions.includes(opts?.questions) ? opts.questions : FAT.questions[0];
     const sec = opts?.chrono === FAT.chronos[1] ? 30 : 60;
-    if (mode === FAT.questions[1]) return new FatalGame(room, { 0: kids(room, [...KIDS_7_10, ...KIDS_11_16]) }, sec, hooks);
+    if (mode === FAT.questions[1]) return new FatalGame(room, { 0: kids(room, (await kidsLists()).flat()) }, sec, hooks);
     const rows = await db.quizQuestions(1000, [...(room.usedQuiz ?? [])]);
     let list = (rows ?? []).filter(spoken);
     if (list.length < 100) { // presque tout a servi ce soir : on repart de zéro
@@ -62,8 +72,9 @@ export class FatalGame extends BaseGame {
     }
     if (!list.length) list = shuffle([...SPARE]);
     const byAge = mode === FAT.questions[2];
+    const [k7, k11] = byAge ? await kidsLists() : [];
     // Un paquet par niveau : 0 = adulte, 1 = 7-10 ans, 2 = 11-16 ans
-    return new FatalGame(room, byAge ? { 0: list, 1: kids(room, KIDS_7_10), 2: kids(room, KIDS_11_16) } : { 0: list }, sec, hooks, { byAge });
+    return new FatalGame(room, byAge ? { 0: list, 1: kids(room, k7), 2: kids(room, k11) } : { 0: list }, sec, hooks, { byAge });
   }
 
   constructor(room, pools, sec, hooks, { byAge = false } = {}) {

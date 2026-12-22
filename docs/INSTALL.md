@@ -44,6 +44,7 @@ psql -h localhost -U partybroc -d party -f 14_expressions.sql
 psql -h localhost -U partybroc -d party -f 15_jours.sql
 psql -h localhost -U partybroc -d party -f 16_loto_expressions.sql
 psql -h localhost -U partybroc -d party -f 17_mimes.sql
+psql -h localhost -U partybroc -d party -f 18_admin.sql
 Remove-Item Env:PGPASSWORD
 ```
 
@@ -137,3 +138,9 @@ Sur l'écran TV, bouton **« Salon permanent »** : choisis un nom (5 à 12 lett
 - Les **photos de profil ne sont jamais enregistrées** : elles restent en mémoire du serveur tant que le salon est ouvert, puis disparaissent.
 - La base ne garde que l'historique : soirées, pseudos, scores.
 - Le mot de passe de la base est seulement dans la config NSSM, jamais dans le dépôt.
+
+## Page d'administration
+
+1. La première fois, **sur le PC du serveur**, ouvre `http://localhost:4100/admin` et choisis un mot de passe (8 caractères minimum). Son empreinte est gardée dans `admin.json`, à la racine du dossier, hors du dépôt.
+2. Ensuite, la page s'ouvre aussi avec `https://<ton-domaine>/admin`, depuis le réseau de la maison seulement. Si un appareil de la maison est refusé (certaines box le font passer pour un visiteur de l'extérieur), ou pour y accéder d'ailleurs : Réglages → « Accès de l'extérieur ».
+3. Mot de passe perdu : supprime `admin.json`, redémarre le service, puis recommence à l'étape 1.

@@ -46,7 +46,17 @@ export function perso(raw) {
   return [...s].length < QDN.minText ? null : s.charAt(0).toLowerCase() + s.slice(1);
 }
 
-// n questions du code, sans répéter celles de la soirée
+// Questions d'un thème : celles de la base (sql/18_admin.sql, modifiables dans /admin), sinon celles du code
+async function tails() {
+  const rows = await db.randomContent('pb_selon_prompts', 'theme, prompt', 5000, []);
+  const of = (theme, spare) => {
+    const l = (rows ?? []).filter((r) => r.theme === theme).map((r) => r.prompt);
+    return l.length ? l : spare;
+  };
+  return { plus: of('plus', LE_PLUS), noel: of('noel', NOEL) };
+}
+
+// n questions de la liste, sans répéter celles de la soirée
 function pickLocal(room, list, n) {
   const used = (room.used.qdn_local ??= new Set());
   let free = list.filter((x) => !used.has(x));
@@ -63,15 +73,16 @@ export class QuiDeNousGame extends BaseGame {
     const n = QDN.rounds.includes(opts?.rounds) ? opts.rounds : QDN.defaultRounds;
     const theme = QDN.themes.includes(opts?.theme) ? opts.theme : QDN.themes[0];
     const fromDb = async (k) => (await loadContent(db, room, 'pb_qdn_prompts', 'prompt', k, 'Aucune question en base')).map((r) => classic(r.prompt));
+    const { plus, noel: noelList } = await tails();
     let list;
-    if (theme === 'Noël') list = pickLocal(room, NOEL, n);
+    if (theme === 'Noël') list = pickLocal(room, noelList, n);
     else if (theme === 'Susceptible de…') list = await fromDb(n);
     else if (theme === 'Mélange') {
       const k = Math.floor(n / 3);
       const old = await fromDb(k).catch(() => []); // sans la base, on joue avec les questions du code
-      const noel = pickLocal(room, NOEL, k);
-      list = shuffle([...old, ...noel, ...pickLocal(room, LE_PLUS, n - old.length - noel.length)]);
-    } else list = pickLocal(room, LE_PLUS, n);
+      const noel = pickLocal(room, noelList, k);
+      list = shuffle([...old, ...noel, ...pickLocal(room, plus, n - old.length - noel.length)]);
+    } else list = pickLocal(room, plus, n);
     return new QuiDeNousGame(room, list, hooks, { perso: opts?.perso === 'Avec' });
   }
 
