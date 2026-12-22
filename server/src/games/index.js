@@ -8,6 +8,7 @@ import { ReflexesGame, RFX } from './reflexes.js';
 import { DessinGame, DSN } from './dessin.js';
 import { DuelGame, DUEL } from './duel.js';
 import { MimeGame, MIME } from './mime.js';
+import { FatalGame, FAT } from './fatal.js';
 import { JustePrixGame, JP } from './justeprix.js';
 import { QuiAditGame, QAD } from './quiadit.js';
 import { CalculGame, CALC } from './calcul.js';
@@ -41,6 +42,9 @@ export const GAMES = [
   { id: 'duel',      title: 'Duel de dessin',   emoji: '✏️', min: 3, cat: 'fun', ready: true, impl: DuelGame,
     pitch: 'Deux dessinateurs secrets, deux mots : le plus deviné gagne.',
     options: { temps: { label: 'Temps', values: DUEL.times, def: DUEL.defaultTime } } },
+  { id: 'fatal',     title: 'Duel fatal', aka: 'Coup fatal', emoji: '⏱️', min: 3, cat: 'fun', ready: true, impl: FatalGame,
+    pitch: 'Duels à voix haute : le premier chrono à zéro est éliminé !',
+    options: { chrono: { label: 'Chrono', values: FAT.chronos, def: FAT.chronos[0] } } },
   { id: 'mime',      title: 'Mime express',     emoji: '🎭', min: 2, cat: 'fun', ready: true, impl: MimeGame,
     pitch: 'Mime le mot de ton téléphone, les autres devinent.',
     options: {

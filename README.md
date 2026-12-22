@@ -2,7 +2,7 @@
 
 Jeux de soirée à la maison : **la TV affiche, les téléphones jouent**.
 
-La TV ouvre un salon et affiche un QR code. Chaque invité le scanne avec son téléphone, choisit un pseudo et une photo (selfie, galerie ou emoji), et joue. Jusqu'à 15 joueurs, 32 jeux, rien à installer : tout marche dans le navigateur. Pour plus de confort, il existe aussi une appli Android pour la TV et une pour les téléphones.
+La TV ouvre un salon et affiche un QR code. Chaque invité le scanne avec son téléphone, choisit un pseudo et une photo (selfie, galerie ou emoji), et joue. Jusqu'à 15 joueurs, 33 jeux, rien à installer : tout marche dans le navigateur. Pour plus de confort, il existe aussi une appli Android pour la TV et une pour les téléphones.
 
 ![Le salon : la TV (à gauche) et le téléphone de l'hôte (à droite)](docs/captures/salon.jpg)
 
@@ -10,7 +10,7 @@ La TV ouvre un salon et affiche un QR code. Chaque invité le scanne avec son t�
 
 - [Comment se passe une soirée](#comment-se-passe-une-soirée)
 - [Captures d'écran](#captures-décran)
-- [Les 32 jeux](#les-32-jeux)
+- [Les 33 jeux](#les-33-jeux)
 - [Fonctions](#fonctions)
 - [Installation](#installation)
 - [Fonctionnement technique](#fonctionnement-technique)
@@ -44,7 +44,7 @@ Chaque image montre l'écran de la TV (à gauche) et un téléphone de joueur (�
 | **Jeu de l'oie** : oies, pont, puits, prison… et des cases Défi avec une question | |
 | ![Jeu de l'oie](docs/captures/oie.jpg) | |
 
-## Les 32 jeux
+## Les 33 jeux
 
 Le choix des jeux est rangé en deux onglets.
 
@@ -75,6 +75,7 @@ Ils se jouent aussi avec des **robots** (Facile ou Malin) quand il manque des jo
 | 🎭 | Mime express | Mime le mot de ton téléphone (facile ou difficile), les autres devinent (281 mots) |
 | 🧠 | Quiz culture G | 613 questions dans 10 catégories |
 | 👀 | Selon vous, qui… ? | « Qui est le plus intelligent ? », « Qui ronfle le plus fort ? » : votes anonymes, thème Noël, vos propres questions (210 questions) |
+| ⏱️ | Duel fatal | Tournoi de duels à voix haute : chacun son chrono, le premier à zéro est éliminé |
 | ⚡ | Course de réflexes | 8 épreuves éclair : feu vert, taps, couleurs, cibles, flèches… |
 | 😂 | Réponses drôles | Compléter une phrase, puis voter pour la plus drôle (70 phrases) |
 | 💶 | Le juste prix | Le prix le plus proche d'objets du quotidien (60 objets, en photo) |

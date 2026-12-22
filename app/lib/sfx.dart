@@ -99,14 +99,18 @@ class SfxDirector {
     _mngOk = ok;
 
     final phase = live?['phase'] as String?;
-    final key = live == null ? null : '${live['id']}-${live['index'] ?? live['turn'] ?? ''}-$phase';
+    // Duel fatal : un son à chaque action de l'animateur (seq)
+    final fatSeq = live?['id'] == 'fatal' && phase == 'duel' ? '${live!['seq']}' : '';
+    final key = live == null ? null : '${live['id']}-${live['index'] ?? live['turn'] ?? ''}-$phase$fatSeq';
     if (key == _phaseKey) return;
     _phaseKey = key;
     _clearTicks();
     if (live == null || phase == null) return;
 
     final endsIn = (live['endsIn'] as num?)?.toInt() ?? 0;
-    if (_askPhases.contains(phase) && live['id'] == 'blindtest') {
+    if (live['id'] == 'fatal' && (phase == 'duel' || phase == 'out')) {
+      _fatal(live, phase);
+    } else if (_askPhases.contains(phase) && live['id'] == 'blindtest') {
       // Blind test : rien par-dessus l'extrait
     } else if (_askPhases.contains(phase)) {
       Sfx.instance.play('whoosh', vol: .7);
@@ -131,6 +135,32 @@ class SfxDirector {
       Sfx.instance.play('applause', vol: .7);
     } else if (phase == 'podium') {
       _celebrate();
+    }
+  }
+
+  int? _fatQ; // pour ne jouer Bon / Faux qu'une fois par réponse
+  void _fatal(Map<String, dynamic> live, String phase) {
+    if (phase == 'out') {
+      _fatQ = null;
+      Sfx.instance.play('buzz');
+      Sfx.instance.play('boom');
+      return;
+    }
+    final last = live['last'] as Map?;
+    final id = last == null ? null : Object.hash(last['ok'], last['text']);
+    final run = live['run'] == true;
+    if (id != null && id != _fatQ) {
+      Sfx.instance.play(last!['ok'] == true ? 'ding' : 'buzz');
+    } else if (run) {
+      Sfx.instance.play('whoosh', vol: .7);
+    }
+    _fatQ = id;
+    if (!run) return;
+    // Tic-tac sous 10 secondes
+    final left = ((live['t'] as List?)?[(live['hand'] as num?)?.toInt() ?? 0] as num?)?.toInt() ?? 0;
+    for (var s = 10; s >= 1; s--) {
+      final at = left - s * 1000;
+      if (at >= 0) _ticks.add(Timer(Duration(milliseconds: at), () => Sfx.instance.play('tick', vol: s > 5 ? .7 : 1)));
     }
   }
 

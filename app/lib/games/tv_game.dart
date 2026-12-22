@@ -27,6 +27,7 @@ import 'scrabroc_ui.dart';
 import 'pouilleux_ui.dart';
 import 'tas_ui.dart';
 import 'pioche_ui.dart';
+import 'fatal_ui.dart';
 import 'survie_ui.dart';
 import 'zoom_ui.dart';
 import 'droles_ui.dart';
@@ -46,6 +47,7 @@ Widget tvGameView(RoomView room) {
     'reflexes' => RfxTv(room: room, live: live),
     'dessin' => DsnTv(room: room, live: live),
     'duel' => DuelTv(room: room, live: live),
+    'fatal' => FatTv(room: room, live: live),
     'mime' => MimeTv(room: room, live: live),
     'justeprix' => JpTv(room: room, live: live),
     'quiadit' => QadTv(room: room, live: live),

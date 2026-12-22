@@ -15,6 +15,7 @@ import '../games/rebus_ui.dart';
 import '../games/expressions_ui.dart';
 import '../games/dessin_ui.dart';
 import '../games/duel_ui.dart';
+import '../games/fatal_ui.dart';
 import '../games/mime_ui.dart';
 import '../games/justeprix_ui.dart';
 import '../games/memoire_ui.dart';
@@ -575,6 +576,8 @@ class _PlayScreenState extends State<PlayScreen> {
         return DsnPlay(room: room, live: live!, you: _you, isHost: host, send: _sock.send);
       case 'duel':
         return DuelPlay(room: room, live: live!, you: _you, isHost: host, send: _sock.send);
+      case 'fatal':
+        return FatPlay(room: room, live: live!, you: _you, myPid: _myPid, isHost: host, send: _sock.send);
       case 'mime':
         return MimePlay(room: room, live: live!, you: _you, isHost: host, send: _sock.send);
       case 'justeprix':

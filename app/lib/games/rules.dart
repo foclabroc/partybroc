@@ -233,6 +233,28 @@ const gameRules = <String, (String, List<(String, List<String>)>)>{
       ]),
     ],
   ),
+  'fatal': (
+    '⏱️ Duel fatal (Coup fatal)',
+    [
+      ('But', ['Gagner tous tes duels : le premier dont le chrono tombe à zéro est éliminé.']),
+      ('Le duel', [
+        'Chacun a 60 ou 30 secondes. On répond à voix haute, le téléphone ne sert pas.',
+        'Au « Top », la question s’affiche et le chrono de celui qui a la main descend.',
+        'Bonne réponse : le chrono s’arrête et la main passe. Il faut un nouveau « Top » pour lancer l’adversaire.',
+        'Mauvaise réponse ou « je passe » : question suivante, et ton chrono continue.',
+      ]),
+      ('L’animateur', [
+        'L’hôte lit les questions, voit les réponses et appuie sur Bon ou Faux.',
+        'Quand l’hôte joue, un autre joueur anime à sa place, puis il reprend.',
+        'Annuler rattrape un mauvais appui, chronos compris.',
+      ]),
+      ('Le tournoi', [
+        'Duels tirés au sort jusqu’à la finale. Nombre impair : un joueur est qualifié d’office.',
+        'L’hôte peut donner un coup de pouce (+20 s ou +10 s) à certains, les enfants par exemple.',
+      ]),
+      ('Points', ['300 par duel gagné, 700 de plus pour le vainqueur du tournoi, 100 par bon pari.']),
+    ],
+  ),
   'duel': (
     '✏️ Duel de dessin',
     [

@@ -215,6 +215,15 @@ class VoiceDirector {
       case 'droles':
         if (phase == 'write') return s('prompt');
         if (phase == 'vote') return 'Votez pour la réponse la plus drôle !';
+      case 'fatal':
+        // Pendant le duel, c'est l'animateur qui parle
+        final pair = list('pair');
+        if (pair.length < 2) return null;
+        if (phase == 'bet') return '${s('round')} ! ${name(pair[0])}, contre ${name(pair[1])} ! Faites vos paris !';
+        if (phase == 'out') {
+          final lost = (live['hand'] as num?)?.toInt() ?? 0;
+          return '${name(pair[lost])} est éliminé ! ${name(live['winner'])} ${live['final'] == true ? 'remporte le tournoi' : 'gagne le duel'} !';
+        }
       case 'mime':
         if (phase == 'choose') return 'À ${name(live['mimer'])} de mimer !';
         if (phase == 'mime') return 'Mimez ! Sans parler !';

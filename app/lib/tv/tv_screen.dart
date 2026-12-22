@@ -186,7 +186,7 @@ class _TvScreenState extends State<TvScreen> {
         // Musique : « jeu » pendant une partie, « salon » au salon et au podium
         final live = _room!.live;
         // (Blind test : pas de musique de fond, c'est l'extrait qui joue)
-        Music.instance.play(live != null && live['theme'] == 'noel' ? 'noel' : live == null || live['phase'] == 'podium' ? 'salon' : (live['id'] == 'blindtest' ? 'off' : 'jeu'));
+        Music.instance.play(live != null && live['theme'] == 'noel' ? 'noel' : live == null || live['phase'] == 'podium' ? 'salon' : (live['id'] == 'blindtest' || (live['id'] == 'fatal' && live['phase'] == 'duel') ? 'off' : 'jeu'));
         BtAudio.instance.onRoom(m['room'] as Map<String, dynamic>);
       case 'closed':
         // Salon fermé côté serveur : on en ouvre un neuf (ou on rouvre le permanent)
