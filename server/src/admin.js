@@ -10,7 +10,9 @@ import { config } from './config.js';
 import { db } from './db.js';
 import { journal } from './journal.js';
 import { settings } from './settings.js';
-import { CONTENT, BadInput, content, shownBy } from './content.js';
+import { CONTENT, BadInput, content, plain, plainJs, shownBy } from './content.js';
+import { playlistId, playlistInfo } from './deezer.js';
+import { BT_CHOICES, BT_PLAYLISTS, refreshPlaylists } from './games/blindtest.js';
 import { GAMES, gameById } from './games/index.js';
 import { NICKNAMES } from './games/loto.js';
 import { cleanName, partyDay, send } from './rooms.js';
@@ -215,6 +217,54 @@ async function sqlFiles() {
 }
 
 const lastMsg = { id: 0 };
+const titleOf = (id) => { const g = gameById(id); return g ? { title: g.title, emoji: g.emoji } : { title: id, emoji: '🎲' }; };
+
+// ------------------------------------------------------------ joueurs
+// Un joueur = un membre d'un salon permanent (« m:SALON:id »), ou un pseudo des salons normaux (« n:lea »,
+// accents et majuscules ignorés : l'identifiant y change à chaque soirée).
+const KEY = `case when m.member_id is not null then 'm:' || p.code || ':' || pp.player_id else 'n:' || ${plain('pp.name')} end`;
+const SEEN = `pb.pb_party_players pp join pb.pb_parties p on p.id = pp.party_id left join pb.pb_room_members m on m.code = p.code and m.member_id = pp.player_id`;
+// Une ligne par joueur et par partie, avec sa place (robots compris dans le classement)
+const PLAYED = `res as (
+    select g.id, g.game, g.party_id, g.started_at, g.ended_at, x->>'pid' as pid, coalesce((x->>'score')::float8, 0) as score,
+           rank() over (partition by g.id order by coalesce((x->>'score')::float8, 0) desc) as rk, count(*) over (partition by g.id) as nb
+    from pb.pb_games g cross join lateral jsonb_array_elements(g.results) x),
+  played as (
+    select r.*, ${KEY} as key, pp.name, p.code, extract(epoch from r.ended_at - r.started_at)::float8 as sec, (r.rk = 1 and r.score > 0) as won
+    from res r join ${SEEN} on pp.party_id = r.party_id and pp.player_id = r.pid)`;
+const sumOf = (r) => ({ games: r?.games ?? 0, wins: r?.wins ?? 0, points: r?.points ?? 0, sec: r?.sec ?? 0 });
+
+function onlineNow(rooms) {
+  const on = new Map();
+  for (const r of rooms.rooms.values()) {
+    if (r.closed) continue;
+    for (const p of r.players.values()) if (!p.bot && p.connected) on.set(r.perm ? `m:${r.code}:${p.pid}` : `n:${plainJs(p.name)}`, r.code);
+  }
+  return on;
+}
+
+// Une valeur de réglage vient d'une liste : on la retrouve par son texte (nombre ou mot)
+function optionValue(game, key, v) {
+  const g = gameById(game);
+  const o = g && Object.hasOwn(g.options ?? {}, key) ? g.options[key] : null;
+  if (!o) throw new Refus('Réglage inconnu');
+  const val = o.values.find((x) => String(x) === String(v));
+  if (val === undefined) throw new Refus('Valeur incorrecte');
+  return { o, val };
+}
+
+const playlistList = () => settings.playlists.map(({ id, name, title, mix, playable }) => ({ id, name, title, mix, playable }));
+function savePlaylists(playlists, rooms) {
+  save({ playlists });
+  refreshPlaylists();
+  // Salons ouverts : une playlist disparue laisse la place au réglage par défaut
+  const o = gameById('blindtest').options.playlist;
+  for (const r of rooms.rooms.values()) {
+    if (r.closed) continue;
+    if (!BT_CHOICES.includes(r.options.blindtest.playlist)) r.options.blindtest.playlist = settings.optionOf('blindtest', 'playlist', o);
+    r.broadcast();
+  }
+}
 
 // ------------------------------------------------------------ actions
 const api = {
@@ -273,6 +323,52 @@ const api = {
     return { screens };
   },
 
+  // ---- joueurs ----
+  async players(m, { rooms }) {
+    const seen = (await db.run(`select key, count(*)::int as parties, min(at) as first, max(at) as last, (array_agg(name order by at desc))[1] as name
+                                from (select ${KEY} as key, pp.name, pp.joined_at as at from ${SEEN}) x group by key`)).rows;
+    const won = new Map((await db.run(`with ${PLAYED} select key, count(*)::int as games, count(*) filter (where won)::int as wins, sum(score)::float8 as points,
+                                         coalesce(sum(sec), 0)::float8 as sec, max(ended_at) as last from played group by key`)).rows.map((r) => [r.key, r]));
+    const members = (await db.run(`select 'm:' || code || ':' || member_id as key, code, name, emoji, score::float8 as total, created_at as first, last_seen_at as last from pb.pb_room_members`)).rows;
+    const on = onlineNow(rooms);
+    const out = new Map(seen.map((r) => [r.key, { ...r, emoji: '', code: null }]));
+    for (const p of members) {
+      const o = out.get(p.key);
+      out.set(p.key, { parties: 0, ...o, ...p, first: o && o.first < p.first ? o.first : p.first, last: o && o.last > p.last ? o.last : p.last });
+    }
+    return { players: [...out.values()].map((p) => ({ ...p, ...sumOf(won.get(p.key)), online: on.get(p.key) ?? null }))
+      .sort((a, b) => !!b.online - !!a.online || b.games - a.games || new Date(b.last) - new Date(a.last)) };
+  },
+
+  async player(m, { rooms }) {
+    const key = String(m.key ?? '');
+    const seen = (await db.run(`select count(*)::int as parties, min(pp.joined_at) as first, max(pp.joined_at) as last, (array_agg(pp.name order by pp.joined_at desc))[1] as name,
+                                  array_agg(distinct pp.name) as names from ${SEEN} where ${KEY} = $1`, [key])).rows[0];
+    const [, code, id] = /^m:([A-Z]+):(.+)$/.exec(key) ?? [];
+    const mem = code ? (await db.run(`select code, member_id as id, name, emoji, score::float8 as total, created_at as first, last_seen_at as last
+                                      from pb.pb_room_members where code = $1 and member_id = $2`, [code, id])).rows[0] : null;
+    if (!mem && !seen.parties) throw new Refus('Ce joueur n’existe plus');
+    const games = (await db.run(`with ${PLAYED} select game, count(*)::int as n, count(*) filter (where won)::int as wins, max(score)::float8 as best, avg(score)::float8 as avg,
+                                   sum(score)::float8 as points, avg(rk)::float8 as rank, coalesce(sum(sec), 0)::float8 as sec, max(ended_at) as last
+                                 from played where key = $1 group by game order by n desc, game`, [key])).rows;
+    const recent = (await db.run(`with ${PLAYED} select game, ended_at as at, code, score, rk::int as rank, nb::int as nb, won from played where key = $1 order by id desc limit 30`, [key])).rows;
+    // Journées de jeu : elles changent à 6 h, comme les scores du jour
+    const days = (await db.run(`with ${PLAYED} select ((ended_at at time zone 'Europe/Paris') - interval '6 hours')::date::text as day, count(*)::int as games,
+                                  count(*) filter (where won)::int as wins, sum(score)::float8 as points from played where key = $1 group by 1 order by 1 desc limit 30`, [key])).rows;
+    // Contre qui il joue : parties ensemble, et qui finit devant
+    const rivals = (await db.run(`with ${PLAYED} select b.key, (array_agg(b.name order by b.id desc))[1] as name, count(*)::int as n,
+                                    count(*) filter (where a.score > b.score)::int as ahead, count(*) filter (where a.score < b.score)::int as behind
+                                  from played a join played b on b.id = a.id and b.key <> a.key where a.key = $1 group by b.key order by n desc, name limit 12`, [key])).rows;
+    const all = games.reduce((s, g) => ({ games: s.games + g.n, wins: s.wins + g.wins, points: s.points + g.points, sec: s.sec + g.sec }), { games: 0, wins: 0, points: 0, sec: 0 });
+    return {
+      key, name: mem?.name ?? seen.name, emoji: mem?.emoji ?? '', code: mem?.code ?? null, total: mem?.total ?? null,
+      names: (seen.names ?? []).filter((x) => x !== (mem?.name ?? seen.name)), parties: seen.parties,
+      first: [seen.first, mem?.first].filter(Boolean).sort((a, b) => a - b)[0] ?? null, last: [seen.last, mem?.last].filter(Boolean).sort((a, b) => b - a)[0] ?? null,
+      online: onlineNow(rooms).get(key) ?? null, ...all,
+      byGame: games.map((g) => ({ ...g, ...titleOf(g.game) })), recent: recent.map((g) => ({ ...g, ...titleOf(g.game) })), days: days.reverse(), rivals,
+    };
+  },
+
   // ---- 2. questions ----
   content: async () => ({ lists: await content.summary() }),
   content_list: async (m) => content.list(m.key, {
@@ -301,6 +397,17 @@ const api = {
           members: mem.filter((x) => x.code === r.code).map(({ code, ...x }) => ({ ...x, today: today.get(`${code}/${x.id}`) ?? 0, here: !!live?.players.get(x.id)?.connected })) };
       }),
     };
+  },
+  async perm_create(m) {
+    const code = permName(m.code);
+    let hash;
+    try { hash = await hashPassword(checkPassword(m.password)); } catch (e) { throw new Refus(e.message); }
+    const n = (await db.run('select count(*)::int as n from pb.pb_rooms')).rows[0].n;
+    if (n >= config.maxPermRooms) throw new Refus(`${config.maxPermRooms} salons permanents au maximum`);
+    const r = await db.run('insert into pb.pb_rooms (code, pass_hash) values ($1, $2) on conflict do nothing', [code, hash]);
+    if (!r.rowCount) throw new Refus('Ce nom de salon est déjà pris');
+    console.log(`[admin] ${code} créé (permanent)`);
+    return { code };
   },
   async perm_password(m) {
     const code = permName(m.code);
@@ -386,6 +493,12 @@ const api = {
       const r = await c.query(`update pb.pb_room_members b set score = b.score + a.score, games = b.games + a.games
                                from pb.pb_room_members a where a.code = $1 and a.member_id = $2 and b.code = $1 and b.member_id = $3 returning b.score::float8 as score`, arg);
       await c.query('delete from pb.pb_room_members where code = $1 and member_id = $2', arg.slice(0, 2));
+      // L'historique suit aussi, sauf les soirées où les deux étaient présents
+      const moved = (await c.query(`update pb.pb_party_players a set player_id = $3 from pb.pb_parties p where p.id = a.party_id and p.code = $1 and a.player_id = $2
+                                      and not exists (select 1 from pb.pb_party_players b where b.party_id = a.party_id and b.player_id = $3) returning a.party_id`, arg)).rows.map((x) => x.party_id);
+      await c.query(`update pb.pb_games g set results = (select jsonb_agg(case when x->>'pid' = $2 then x || jsonb_build_object('pid', $3::text) else x end order by i)
+                                                         from jsonb_array_elements(g.results) with ordinality t(x, i))
+                     where g.party_id = any($1::bigint[]) and g.results @> jsonb_build_array(jsonb_build_object('pid', $2::text))`, [moved, a.member_id, b.member_id]);
       return r.rows[0];
     });
     const lp = live?.players.get(b.member_id);
@@ -398,7 +511,7 @@ const api = {
   async stats(m) {
     const days = int(m.days ?? 0, 0, 3650);
     const since = days ? `where g.started_at > now() - make_interval(days => ${days})` : '';
-    const title = (id) => { const g = gameById(id); return g ? { title: g.title, emoji: g.emoji } : { title: id, emoji: '🎲' }; };
+    const title = titleOf;
     const games = (await db.run(`select game, count(*)::int as n, avg(extract(epoch from ended_at - started_at))::float8 as sec, max(ended_at) as last
                                  from pb.pb_games g ${since} group by game order by n desc, game`)).rows;
     const tot = (await db.run(`select count(*)::int as games, count(distinct party_id)::int as parties,
@@ -445,12 +558,56 @@ const api = {
   async config() {
     return {
       remote: settings.remote,
-      games: GAMES.map((g) => ({ id: g.id, title: g.title, aka: g.aka ?? '', emoji: g.emoji, cat: g.cat, on: !settings.isHidden(g.id) })),
       sql: db.enabled() ? await sqlFiles().catch(() => null) : null,
       tmdb: !!process.env.PB_TMDB_KEY || fs.existsSync(path.join(root, 'tmdb.key')),
       journal: journal(200),
     };
   },
+  // ---- jeux : proposés ou non, réglages de départ, playlists ----
+  async games() {
+    return {
+      games: GAMES.map((g) => ({ id: g.id, title: g.title, emoji: g.emoji, cat: g.cat, on: !settings.isHidden(g.id),
+        options: Object.entries(g.options ?? {}).map(([key, o]) => ({ key, label: o.label, values: o.values, def: o.def, value: settings.optionOf(g.id, key, o) })) })),
+      playlists: playlistList(), builtin: BT_PLAYLISTS.map((p) => p.name),
+    };
+  },
+  async game_default(m, { rooms }) {
+    const { o, val } = optionValue(m.id, m.key, m.value);
+    const mine = { ...settings.options[m.id] };
+    if (val === o.def) delete mine[m.key]; else mine[m.key] = val;
+    const options = { ...settings.options, [m.id]: mine };
+    if (!Object.keys(mine).length) delete options[m.id];
+    save({ options });
+    // Aussi dans les salons déjà ouverts, sauf en pleine partie
+    for (const r of rooms.rooms.values()) {
+      if (r.closed || r.game || r.starting) continue;
+      r.options[m.id][m.key] = val;
+      r.broadcast();
+    }
+  },
+  async playlist_check(m) {
+    const id = await playlistId(m.link);
+    if (!id) throw new Refus('Ce n’est pas une playlist Deezer : colle l’adresse de la page, ex. https://www.deezer.com/fr/playlist/867825522');
+    let info;
+    try { info = await playlistInfo(id); } catch (e) {
+      throw new Refus(/Deezer \d|Deezer :/.test(e.message) ? 'Deezer ne trouve pas cette playlist (elle doit être publique)' : 'Deezer ne répond pas, réessaie dans un instant');
+    }
+    return { id, ...info };
+  },
+  async playlist_add(m, ctx) {
+    const name = String(m.name ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!name || [...name].length > 24) throw new Refus('Nom : 1 à 24 caractères');
+    if (BT_CHOICES.some((x) => plainJs(x) === plainJs(name))) throw new Refus('Ce nom est déjà pris');
+    if (settings.playlists.length >= 30) throw new Refus('30 playlists au maximum');
+    const info = await api.playlist_check({ link: String(m.id) });
+    if (settings.playlists.some((p) => p.id === info.id)) throw new Refus('Cette playlist est déjà ajoutée');
+    if (info.playable < 13 || info.artists < 4) throw new Refus(`Seulement ${info.playable} musiques jouables de ${info.artists} artistes : il en faut 13, de 4 artistes au moins`);
+    savePlaylists([...settings.playlists, { id: info.id, name, title: info.title, mix: m.mix !== false, playable: info.playable }], ctx.rooms);
+    console.log(`[admin] playlist ajoutée : ${name}`);
+    return info;
+  },
+  async playlist_mix(m, ctx) { savePlaylists(settings.playlists.map((p) => (p.id === m.id ? { ...p, mix: m.on === true } : p)), ctx.rooms); },
+  async playlist_remove(m, ctx) { savePlaylists(settings.playlists.filter((p) => p.id !== m.id), ctx.rooms); },
   async game_show(m, { rooms }) {
     if (!gameById(m.id)) throw new Refus('Jeu inconnu');
     const hidden = new Set(settings.hidden);

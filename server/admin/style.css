@@ -96,7 +96,15 @@ td.r, th.r { text-align: right; }
 .ball { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--blue-soft); color: #2440b8; font-weight: 600; font-size: 18px; }
 .nick.own .ball { background: var(--pink-soft); color: #b01f55; }
 .nicks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px 28px; }
-.games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px 24px; }
+.link { all: unset; cursor: pointer; font-weight: 500; color: #2440b8; }
+.link:hover { text-decoration: underline; }
+.link:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+.gm { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 10px 20px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.gm:first-child { border-top: 0; }
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; }
+.opts label.f { font-size: 14px; color: var(--muted); }
+.opts select { color: var(--ink); }
+.opts .own select { border-color: var(--pink); background: var(--pink-soft); }
 .empty { color: var(--muted); padding: 6px 0; }
 
 dialog { border: 0; border-radius: 20px; padding: 0; width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); color: var(--ink); background: #fff; }
@@ -120,6 +128,7 @@ dialog form { padding: 22px; display: flex; flex-direction: column; gap: 16px; }
   .scroll { margin: 0 -16px; padding: 0 16px; }
   h1 { font-size: 24px; }
   .opt { display: none; }
+  .gm { grid-template-columns: minmax(0, 1fr); }
   .picker { display: flex; overflow-x: auto; margin: 0 -14px; padding: 4px 14px; }
   .picker button { flex: none; }
   .item.wrap { flex-wrap: wrap; }

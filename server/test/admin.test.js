@@ -13,7 +13,7 @@ if (!process.env.PB_DB_URL) { console.log('PB_DB_URL absent : test sauté'); pro
 const sql = new pg.Client({ connectionString: process.env.PB_DB_URL });
 await sql.connect();
 const q = async (s, p) => (await sql.query(s, p)).rows;
-const ROOMS = ['ADMINTEST'];
+const ROOMS = ['ADMINTEST', 'ADMINCREE'];
 const clean = async () => { await q('delete from pb.pb_rooms where code = any($1)', [ROOMS]); await q("delete from pb.pb_quiz_questions where category = 'ZZTest'"); await q("delete from pb.pb_selon_prompts where prompt like 'zztest%'"); };
 await clean();
 const srv = await startServer(PORT, { PB_ADMIN_FILE: file, PB_FAST: '1', PB_ROOMS_PER_IP: '100' });
@@ -177,6 +177,60 @@ try {
     const Z = await c.wait('joined');
     await api('member_remove', { code: 'ADMINTEST', id: Z.pid });
     await c.wait('kicked');
+    c.close();
+  });
+
+  await step('joueurs : liste, fiche, parties après fusion', async () => {
+    const { players } = await api('players');
+    const lea = players.find((x) => x.key === `m:ADMINTEST:${A.pid}`);
+    assert.deepEqual([lea.name, lea.code, lea.online, lea.games], ['Léana', 'ADMINTEST', 'ADMINTEST', 1]);
+    assert.ok(!players.some((x) => x.key.includes(B.pid)));
+    const s = await api('player', { key: lea.key });
+    assert.equal(s.games, 1);
+    assert.equal(s.byGame[0].title, 'Quiz culture G');
+    assert.equal(s.recent[0].nb, 2);
+    assert.equal(s.days.length, 1);
+    await no('player', { key: "n:' or 1=1 --" }, /existe plus/);
+    // Salon normal : même pseudo, avec ou sans accent, d'une soirée à l'autre
+    const ids = [];
+    for (const [nm, sc] of [['Zztést', 50], ['zztest', 10]]) {
+      const id = (await q("insert into pb.pb_parties (code) values ('ZZZZ') returning id"))[0].id; ids.push(id);
+      await q('insert into pb.pb_party_players (party_id, player_id, name) values ($1, $2, $3), ($1, $4, $5)', [id, 'x' + id, nm, 'y' + id, 'Zzrival']);
+      await q("insert into pb.pb_games (party_id, game, ended_at, results) values ($1, 'quiz', now() + interval '5 minutes', $2)", [id, JSON.stringify([{ pid: 'x' + id, score: sc }, { pid: 'y' + id, score: 30 }, { pid: 'robot', score: 20 }])]);
+    }
+    try {
+      const z = await api('player', { key: 'n:zztest' });
+      assert.deepEqual([z.games, z.wins, z.points, z.parties, z.byGame[0].rank], [2, 1, 60, 2, 2]);
+      assert.deepEqual([z.rivals[0].name, z.rivals[0].n, z.rivals[0].ahead, z.rivals[0].behind], ['Zzrival', 2, 1, 1]);
+    } finally { await q('delete from pb.pb_parties where id = any($1)', [ids]); }
+  });
+
+  await step('réglages par défaut des jeux, playlists refusées', async () => {
+    const quizOf = async () => (await api('games')).games.find((g) => g.id === 'quiz').options[0];
+    const o = await quizOf();
+    await no('game_default', { id: 'quiz', key: o.key, value: 7 }, /incorrecte/);
+    await no('game_default', { id: 'quiz', key: '__proto__', value: 7 }, /inconnu/);
+    await api('game_default', { id: 'quiz', key: o.key, value: String(o.values.at(-1)) });
+    assert.equal((await quizOf()).value, o.values.at(-1));
+    a.flush(); a.send({ t: 'select_game', game: 'quiz' });
+    await a.room((x) => x.selectedGame === 'quiz' && x.options[o.key] === o.values.at(-1));
+    const t2 = await client(PORT, '10.0.0.8'); t2.send({ t: 'tv_hello' }); await t2.wait('tv_ok');
+    const c2 = await client(PORT, '10.0.0.8'); c2.send({ t: 'join', code: (await api('home')).rooms.find((r) => !r.perm).code, name: 'Neuf', emoji: '🐱', color: 1, photo: '' });
+    c2.send({ t: 'select_game', game: 'quiz' });
+    await c2.room((x) => x.options[o.key] === o.values.at(-1)); // nouveau salon
+    c2.close(); t2.close();
+    await api('game_default', { id: 'quiz', key: o.key, value: o.def });
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).options, {});
+    for (const link of ['', 'coucou', 'https://exemple.fr/playlist/12345', 'https://deezer.com.exemple.fr/playlist/12345', 'http://127.0.0.1/']) await no('playlist_check', { link }, /pas une playlist/);
+  });
+
+  await step('créer un salon permanent', async () => {
+    await no('perm_create', { code: 'abc', password: 'abcd' }, /incorrect/);
+    await no('perm_create', { code: 'ADMINTEST', password: 'abcd' }, /déjà pris/);
+    assert.equal((await api('perm_create', { code: 'Admin créé', password: 'abcd' })).code, 'ADMINCREE');
+    const c = await client(PORT, '10.0.0.9');
+    c.send({ t: 'perm_open', code: 'ADMINCREE', password: 'abcd' });
+    assert.equal((await c.wait('tv_ok')).perm, true);
     c.close();
   });
 

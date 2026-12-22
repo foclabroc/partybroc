@@ -40,8 +40,8 @@ const isQuiz = (c) => c.table === 'pb_quiz_questions';
 const selectOf = (c) => c.fields.map((f) => (isQuiz(c) && /^bad\d$/.test(f.k) ? `bad[${f.k[3]}] as ${f.k}` : f.k === 'price' ? 'price::float8 as price' : f.k)).join(', ');
 const FROM = 'àâäáãéèêëíîïìóôöòõúùûüçñ’';
 const TO = 'aaaaaeeeeiiiiooooouuuucn\'';
-const plain = (col) => `translate(lower(${col}::text), '${FROM}', '${TO.replace("'", "''")}')`;
-const plainJs = (s) => [...s.toLowerCase()].map((ch) => { const i = FROM.indexOf(ch); return i < 0 ? ch : TO[i]; }).join('');
+export const plain = (col) => `translate(lower(${col}::text), '${FROM}', '${TO.replace("'", "''")}')`;
+export const plainJs = (s) => [...s.toLowerCase()].map((ch) => { const i = FROM.indexOf(ch); return i < 0 ? ch : TO[i]; }).join('');
 
 export function table(key) {
   const c = Object.hasOwn(CONTENT, key) ? CONTENT[key] : null;

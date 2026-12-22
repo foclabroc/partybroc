@@ -100,3 +100,34 @@ export function cleanAlbum(s) {
 export function fold(s) {
   return String(s).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
+
+// ---- playlists ajoutées dans /admin ----
+
+// Numéro de playlist d'après ce qu'on a collé : numéro, adresse Deezer, ou lien de partage court
+export async function playlistId(raw) {
+  const s = String(raw ?? '').trim();
+  const pick = (t) => { const id = Number(/(?:^|\/playlist\/)(\d{3,16})(?:[/?#]|$)/.exec(t)?.[1]); return Number.isSafeInteger(id) && id > 0 ? id : null; };
+  if (/^\d{3,16}$/.test(s)) return pick(s);
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(s) ? s : /https?:\/\/\S+/i.exec(s)?.[0] ?? `https://${s}`); } catch { return null; }
+  // Lien court : on suit les redirections, sans jamais sortir de Deezer
+  for (let i = 0; i < 4; i++) {
+    if (!/(^|\.)deezer\.com$|^deezer\.page\.link$/.test(u.hostname)) return null;
+    const id = pick(u.pathname);
+    if (id) return id;
+    if (!/^(link\.deezer\.com|deezer\.page\.link)$/.test(u.hostname)) return null;
+    try {
+      const r = await fetch(`https://${u.hostname}${u.pathname}`, { redirect: 'manual', signal: AbortSignal.timeout(6000) });
+      u = new URL(r.headers.get('location') ?? '', u);
+    } catch { return null; }
+  }
+  return null;
+}
+
+// Nom, nombre de musiques, et combien sont jouables (extrait disponible, pas explicites)
+export async function playlistInfo(id) {
+  const j = await getJson(`/playlist/${id}`);
+  cache.delete(`p${id}`);
+  const tracks = await loadSource({ playlist: id }, '');
+  return { title: String(j?.title || 'Playlist').slice(0, 100), total: Number(j?.nb_tracks) || tracks.length, playable: tracks.length, artists: new Set(tracks.map((t) => fold(t.artist))).size };
+}

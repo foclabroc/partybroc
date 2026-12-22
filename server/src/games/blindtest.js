@@ -6,6 +6,7 @@
 // Les mauvaises réponses viennent de la même playlist (même époque, même style).
 import { fastTimings, shuffle, BaseGame } from './common.js';
 import { loadTracks, freshPreview, fold, cleanAlbum } from '../deezer.js';
+import { settings } from '../settings.js';
 
 export const BT = fastTimings({
   rounds: [10, 15, 20],
@@ -46,7 +47,12 @@ export const BT_PLAYLISTS = [
   ] },
   { name: 'Dance / Disco', sources: [{ playlist: 2015058202 }, { playlist: 4699436964 }, { playlist: 4135981802 }, { playlist: 1251129741 }] },
 ];
-export const BT_CHOICES = [...BT_PLAYLISTS.map((p) => p.name), 'Mélange'];
+// Celles-ci, puis celles ajoutées dans /admin (settings.playlists)
+const allPlaylists = () => [...BT_PLAYLISTS, ...settings.playlists.map((p) => ({ name: p.name, mix: p.mix, sources: [{ playlist: p.id }] }))];
+export const BT_CHOICES = [];
+// Même tableau modifié sur place : le catalogue des jeux y fait référence
+export function refreshPlaylists() { BT_CHOICES.splice(0, BT_CHOICES.length, ...allPlaylists().map((p) => p.name), 'Mélange'); }
+refreshPlaylists();
 
 const listenMs = (v) => {
   const s = parseInt(String(v), 10);
@@ -77,12 +83,13 @@ export class BlindTestGame extends BaseGame {
   static async create(room, opts, hooks) {
     const n = BT.rounds.includes(opts?.rounds) ? opts.rounds : BT.defaultRounds;
     const name = BT_CHOICES.includes(opts?.playlist) ? opts.playlist : BT_CHOICES[0];
-    const lists = name === 'Mélange' ? BT_PLAYLISTS : BT_PLAYLISTS.filter((p) => p.name === name);
+    const all = allPlaylists();
+    const lists = name === 'Mélange' ? all.filter((p) => p.mix !== false) : all.filter((p) => p.name === name);
     const sources = lists.flatMap((p) => p.sources.map((s) => ({ ...s, group: p.name })));
     // Filtre d'une source : artists = seulement ces artistes, skip = sans eux
     const allow = (t, s) => (!s.artists || s.artists.some((a) => fold(a) === fold(t.artist)))
       && !(s.skip || []).some((a) => fold(a) === fold(t.artist));
-    const left = Object.fromEntries(BT_PLAYLISTS.map((p) => [p.name, p.left || 'artist']));
+    const left = Object.fromEntries(all.map((p) => [p.name, p.left || 'artist']));
     // Colonne de gauche : l'artiste, ou le film (Disney)
     const pool = (await loadTracks(sources, allow))
       .map((t) => ({ ...t, kind: left[t.group], left: left[t.group] === 'film' ? cleanAlbum(t.album) : t.artist }))

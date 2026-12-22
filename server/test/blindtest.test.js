@@ -100,6 +100,21 @@ try {
     await until(() => g.phase === 'podium', 8000).catch((e) => { console.log('état', g.phase, g.index, g.next_, g.loading, g.picks.length); throw e; });
     assert.equal(g.count, 0);
     g.stop();
+    // Playlist ajoutée dans /admin
+    previews = true;
+    const { settings } = await import('../src/settings.js');
+    const { refreshPlaylists, BT_CHOICES } = await import('../src/games/blindtest.js');
+    const { playlistId, playlistInfo } = await import('../src/deezer.js');
+    assert.equal(await playlistId('https://www.deezer.com/fr/playlist/867825522?utm=1'), 867825522);
+    assert.equal(await playlistId('Écoute ça : https://www.deezer.com/playlist/867825522'), 867825522);
+    assert.equal(await playlistId('867825522'), 867825522);
+    assert.equal((await playlistInfo(867825522)).playable, 24);
+    settings.playlists.push({ id: 42000, name: 'La famille', mix: true });
+    refreshPlaylists();
+    assert.ok(gameById('blindtest').options.playlist.values.includes('La famille') && BT_CHOICES.at(-1) === 'Mélange');
+    const mine = await BlindTestGame.create(room(1), { playlist: 'La famille' }, { changed() {}, finished() {} });
+    assert.equal(mine.playlist, 'La famille');
+    settings.playlists.pop(); refreshPlaylists();
     setDeezerFetch(async () => { throw new Error('hors ligne'); });
     await assert.rejects(BlindTestGame.create(room(1), {}, { changed() {}, finished() {} }), /Deezer ne répond pas/);
     step('Deezer sans extrait ou hors ligne : podium direct, ou message clair au lancement');

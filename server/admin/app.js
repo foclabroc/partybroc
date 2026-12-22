@@ -64,7 +64,7 @@ function dialog(title, body, { ok = 'Enregistrer', danger = false, onOk } = {}) 
     onsubmit: async (ev) => {
       ev.preventDefault();
       okBtn.disabled = true; err.hidden = true;
-      try { await onOk?.(); d.close(); } catch (e) { err.textContent = e.message; err.hidden = false; } finally { okBtn.disabled = false; }
+      try { if ((await onOk?.()) !== false) d.close(); } catch (e) { err.textContent = e.message; err.hidden = false; } finally { okBtn.disabled = false; }
     },
   }, h('h2', {}, title), body, err,
   h('div', { class: 'row' }, okBtn, h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, onOk ? 'Annuler' : 'Fermer'))));
@@ -104,14 +104,14 @@ async function start() {
 }
 
 // ------------------------------------------------------------ cadre
-const TABS = { home: ['🏠', 'Accueil', home], content: ['❓', 'Questions', contentPage], perms: ['🔑', 'Salons permanents', perms], stats: ['📊', 'Statistiques', stats], loto: ['🎱', 'Loto', loto], config: ['⚙️', 'Réglages', config] };
+const TABS = { home: ['🏠', 'Accueil', home], players: ['👥', 'Joueurs', playersPage], content: ['❓', 'Questions', contentPage], perms: ['🔑', 'Salons permanents', perms], stats: ['📊', 'Statistiques', stats], games: ['🎲', 'Jeux', gamesPage], loto: ['🎱', 'Loto', loto], config: ['⚙️', 'Réglages', config] };
 let main, timer, tab;
 const stop = () => clearInterval(timer);
 
 function shell() {
   main = h('main', {});
   const nav = h('nav', { 'aria-label': 'Pages' }, h('div', { class: 'logo' }, 'Party', h('b', {}, 'Broc')),
-    Object.entries(TABS).map(([k, [ic, label]]) => h('button', { 'data-k': k, onclick: () => { location.hash = k; } }, h('span', { 'aria-hidden': 'true' }, ic), label)),
+    Object.entries(TABS).map(([k, [ic, label]]) => h('button', { 'data-k': k, onclick: () => { if (k === 'players') playerKey = null; if (location.hash === `#${k}`) route(); else location.hash = k; } }, h('span', { 'aria-hidden': 'true' }, ic), label)),
     h('button', { class: 'out', onclick: act(async () => { await call('logout'); stop(); start(); }) }, h('span', { 'aria-hidden': 'true' }, '↩'), 'Se déconnecter'));
   $app.replaceChildren(h('div', { class: 'shell' }, nav, main));
   route();
@@ -272,7 +272,13 @@ async function contentPage() {
 // ------------------------------------------------------------ 3. salons permanents
 async function perms() {
   const { rooms } = await call('perms');
-  main.replaceChildren(h('h1', {}, 'Salons permanents'), ...(rooms.length ? rooms.map(permCard) : [h('p', { class: 'card empty' }, 'Aucun salon permanent. Il se crée depuis l’écran TV, bouton « Salon permanent ».')]));
+  const create = () => {
+    const name = h('input', { type: 'text', maxlength: 24, autocomplete: 'off', required: true }), pw = h('input', { type: 'text', maxlength: 64, autocomplete: 'off', required: true });
+    dialog('Nouveau salon permanent', h('div', { class: 'form' }, field('Nom (5 à 12 lettres)', name), field('Mot de passe (4 caractères minimum)', pw)), { ok: 'Créer le salon', onOk: async () => {
+      const r = await call('perm_create', { code: name.value, password: pw.value }); toast(`Salon ${r.code} créé`); await perms();
+    } });
+  };
+  main.replaceChildren(h('div', { class: 'head' }, h('h1', {}, 'Salons permanents'), h('button', { class: 'btn main', onclick: create }, 'Créer un salon')), ...(rooms.length ? rooms.map(permCard) : [h('p', { class: 'card empty' }, 'Aucun salon permanent. Crée-le ici, puis ouvre-le sur la TV avec « Salon permanent ».')]));
 }
 function permCard(r) {
   const code = r.code;
@@ -304,7 +310,7 @@ function permCard(r) {
   return h('div', { class: 'card' },
     h('div', { class: 'row between' }, h('h2', {}, code), r.playing ? h('span', { class: 'tag blue' }, 'Partie en cours') : r.open ? h('span', { class: 'tag ok' }, 'Ouvert') : h('span', { class: 'muted small' }, `Dernière fois : ${when(r.last_used_at)}`)),
     r.members.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Joueur'), h('th', { class: 'r' }, 'Aujourd’hui'), h('th', { class: 'r' }, 'Total'), h('th', { class: 'r' }, 'Parties'), h('th', { class: 'opt' }, 'Vu'), h('th', {}, h('span', { hidden: true }, 'Actions')))),
-      h('tbody', {}, r.members.map((p) => h('tr', {}, h('td', {}, `${p.emoji} ${p.name}`), h('td', { class: 'r num' }, n(p.today)), h('td', { class: 'r num' }, n(p.score)), h('td', { class: 'r num' }, n(p.games)), h('td', { class: 'opt' }, p.here ? h('span', { class: 'tag ok' }, 'connecté') : when(p.seen)), h('td', { class: 'r' }, h('button', { class: 'btn sm', 'aria-label': `Modifier ${p.name}`, onclick: () => member(p) }, 'Modifier'))))))) : h('p', { class: 'empty' }, 'Aucun joueur.'),
+      h('tbody', {}, r.members.map((p) => h('tr', {}, h('td', {}, h('button', { class: 'link', onclick: () => openPlayer(`m:${code}:${p.id}`) }, `${p.emoji} ${p.name}`)), h('td', { class: 'r num' }, n(p.today)), h('td', { class: 'r num' }, n(p.score)), h('td', { class: 'r num' }, n(p.games)), h('td', { class: 'opt' }, p.here ? h('span', { class: 'tag ok' }, 'connecté') : when(p.seen)), h('td', { class: 'r' }, h('button', { class: 'btn sm', 'aria-label': `Modifier ${p.name}`, onclick: () => member(p) }, 'Modifier'))))))) : h('p', { class: 'empty' }, 'Aucun joueur.'),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: pass }, 'Changer le mot de passe'), h('button', { class: 'btn', onclick: reset }, 'Remettre les scores à zéro'), h('button', { class: 'btn bad', onclick: del }, 'Supprimer le salon')));
 }
 
@@ -324,6 +330,104 @@ async function stats() {
       h('div', { class: 'card' }, h('h2', {}, 'Meilleurs scores'), s.best.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Jeu'), h('th', {}, 'Joueur'), h('th', { class: 'r' }, 'Score'))), h('tbody', {}, s.best.map((g) => h('tr', { title: `${g.code}, ${when(g.at)}` }, h('td', {}, `${g.emoji} ${g.title}`), h('td', {}, g.name), h('td', { class: 'r num' }, n(g.score))))))) : h('p', { class: 'empty' }, 'Rien pour l’instant.'))),
     h('div', { class: 'card' }, h('h2', {}, 'Parties récentes'), s.recent.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Quand'), h('th', {}, 'Jeu'), h('th', {}, 'Salon'), h('th', { class: 'r' }, 'Joueurs'), h('th', { class: 'r' }, 'Durée'), h('th', {}, 'Vainqueur'))),
       h('tbody', {}, s.recent.map((g) => h('tr', {}, h('td', {}, when(g.at)), h('td', {}, `${g.emoji} ${g.title}`), h('td', {}, g.code), h('td', { class: 'r num' }, g.players), h('td', { class: 'r num' }, dur(g.sec)), h('td', {}, g.score > 0 ? `${g.winner || 'Robot'} (${n(g.score)})` : 'personne')))))) : h('p', { class: 'empty' }, 'Rien pour l’instant.')));
+}
+
+// ------------------------------------------------------------ joueurs
+let playerKey = null, playerQ = '', playerSort = 'games';
+function openPlayer(key) { playerKey = key; if (location.hash === '#players') route(); else location.hash = 'players'; }
+const pct = (a, b) => (b ? `${Math.round((a / b) * 100)} %` : '0 %');
+const dayName = (d) => new Date(`${d}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const nth = (r) => (r === 1 ? '1er' : `${r}e`);
+
+async function playersPage() {
+  if (playerKey) return playerSheet(playerKey);
+  const { players } = await call('players');
+  const body = h('tbody', {}), count = h('span', { class: 'muted' });
+  const flat = (s) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  const sorts = { games: ['Parties jouées', (a, b) => b.games - a.games], wins: ['Victoires', (a, b) => b.wins - a.wins], rate: ['% de victoires', (a, b) => b.wins / (b.games || 1) - a.wins / (a.games || 1)],
+    points: ['Points', (a, b) => b.points - a.points], last: ['Dernière visite', (a, b) => new Date(b.last) - new Date(a.last)], name: ['Pseudo', (a, b) => a.name.localeCompare(b.name, 'fr')] };
+  const draw = () => {
+    const l = players.filter((p) => flat(`${p.name} ${p.code || ''}`).includes(flat(playerQ.trim()))).sort(sorts[playerSort][1]);
+    count.textContent = `${pl(l.length, 'joueur')}, dont ${pl(l.filter((p) => p.online).length, 'connecté')}`;
+    body.replaceChildren(...l.map((p) => h('tr', {}, h('td', {}, h('button', { class: 'link', onclick: () => openPlayer(p.key) }, `${p.emoji ? `${p.emoji} ` : ''}${p.name}`)),
+      h('td', {}, p.code ? p.code : h('span', { class: 'muted' }, 'salons normaux')), h('td', { class: 'r num' }, n(p.games)), h('td', { class: 'r num' }, n(p.wins)), h('td', { class: 'r num' }, pct(p.wins, p.games)),
+      h('td', { class: 'r num' }, n(p.points)), h('td', { class: 'r num' }, dur(p.sec)), h('td', {}, p.online ? h('span', { class: 'tag ok' }, `dans ${p.online}`) : when(p.last)))));
+  };
+  const q = h('input', { type: 'search', placeholder: 'Chercher un pseudo ou un salon', 'aria-label': 'Chercher', value: playerQ, oninput: () => { playerQ = q.value; draw(); } });
+  const sort = h('select', { 'aria-label': 'Trier par', onchange: () => { playerSort = sort.value; draw(); } }, Object.entries(sorts).map(([k, [t]]) => h('option', { value: k }, t)));
+  sort.value = playerSort;
+  draw();
+  main.replaceChildren(h('h1', {}, 'Joueurs'), h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, q), h('div', {}, sort)), count,
+    players.length ? h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Joueur'), h('th', {}, 'Salon'), h('th', { class: 'r' }, 'Parties'), h('th', { class: 'r' }, 'Victoires'), h('th', { class: 'r' }, '%'), h('th', { class: 'r' }, 'Points'), h('th', { class: 'r' }, 'Temps'), h('th', {}, 'Vu'))), body)) : h('p', { class: 'empty' }, 'Personne n’a encore joué.'),
+    h('p', { class: 'muted small' }, 'Dans les salons normaux, on ne reconnaît quelqu’un qu’à son pseudo : deux personnes avec le même pseudo sont comptées ensemble. Les robots ne sont pas dans la liste.')));
+}
+
+async function playerSheet(key) {
+  const back = h('button', { class: 'btn', onclick: () => { playerKey = null; route(); } }, '← Tous les joueurs');
+  let s;
+  try { s = await call('player', { key }); } catch (e) { playerKey = null; throw e; }
+  const f = (k, v) => h('div', {}, h('dt', {}, k), h('dd', {}, v));
+  const th = (t, r) => h('th', { class: r ? 'r' : null }, t), num = (v) => h('td', { class: 'r num' }, v);
+  const table = (heads, rows) => h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, heads.map((x) => (Array.isArray(x) ? th(x[0], true) : th(x))))), h('tbody', {}, rows)));
+  const max = Math.max(1, ...s.days.map((d) => d.points));
+  const bestGame = [...s.byGame].filter((g) => g.n >= 2 && g.wins).sort((a, b) => b.wins / b.n - a.wins / a.n || b.n - a.n)[0];
+  main.replaceChildren(h('div', {}, back),
+    h('div', { class: 'head' }, h('h1', {}, `${s.emoji ? `${s.emoji} ` : ''}${s.name}`), h('div', { class: 'row' }, s.online && h('span', { class: 'tag ok' }, `connecté dans ${s.online}`), h('span', { class: 'tag' }, s.code ? `salon ${s.code}` : 'salons normaux'),
+      s.code && h('button', { class: 'btn sm', onclick: () => { location.hash = 'perms'; } }, 'Modifier dans son salon'))),
+    s.names.length ? h('p', { class: 'muted' }, `Aussi vu sous : ${s.names.join(', ')}`) : '',
+    h('dl', { class: 'card' }, h('div', { class: 'facts' }, f('Parties', n(s.games)), f('Victoires', `${n(s.wins)} (${pct(s.wins, s.games)})`), f('Points gagnés', n(s.points)), s.total !== null && f('Total du salon', n(s.total)),
+      f('Soirées', n(s.parties)), f('Temps de jeu', dur(s.sec)), f('Première visite', when(s.first)), f('Dernière visite', when(s.last)),
+      s.byGame[0] && f('Joue le plus à', `${s.byGame[0].emoji} ${s.byGame[0].title}`), bestGame && f('Son meilleur jeu', `${bestGame.emoji} ${bestGame.title}`))),
+    ...(s.games ? [
+      h('div', { class: 'card' }, h('h2', {}, 'Jeu par jeu'), table(['Jeu', ['Parties'], ['Victoires'], ['%'], ['Meilleur'], ['Moyenne'], ['Place moy.'], ['Temps']],
+        s.byGame.map((g) => h('tr', {}, h('td', {}, `${g.emoji} ${g.title}`), num(n(g.n)), num(n(g.wins)), num(pct(g.wins, g.n)), num(n(g.best)), num(n(g.avg)), num(g.rank.toLocaleString('fr-FR', { maximumFractionDigits: 1 })), num(dur(g.sec)))))),
+      h('div', { class: 'cols' },
+        h('div', { class: 'card' }, h('h2', {}, 'Points par journée'), h('div', { class: 'bars' }, s.days.map((d) => [h('span', {}, dayName(d.day)), h('div', { title: `${pl(d.games, 'partie')}, ${pl(d.wins, 'victoire')}` }, h('i', { width: `${(d.points / max) * 100}%` })), h('span', { class: 'num' }, n(d.points))]))),
+        h('div', { class: 'card' }, h('h2', {}, 'Contre qui'), s.rivals.length ? table(['Adversaire', ['Ensemble'], ['Devant'], ['Derrière']], s.rivals.map((r) => h('tr', {}, h('td', {}, h('button', { class: 'link', onclick: () => openPlayer(r.key) }, r.name)), num(n(r.n)), num(n(r.ahead)), num(n(r.behind))))) : h('p', { class: 'empty' }, 'Il a toujours joué seul ou avec des robots.'))),
+      h('div', { class: 'card' }, h('h2', {}, 'Dernières parties'), table(['Quand', 'Jeu', 'Salon', ['Place'], ['Score']], s.recent.map((g) => h('tr', {}, h('td', {}, when(g.at)), h('td', {}, `${g.emoji} ${g.title}`), h('td', {}, g.code), num(g.score > 0 ? `${g.won ? '🏆 ' : ''}${nth(g.rank)} sur ${g.nb}` : `sur ${g.nb}`), num(n(g.score)))))),
+    ] : [h('p', { class: 'card empty' }, 'Aucune partie terminée pour l’instant.')]));
+}
+
+// ------------------------------------------------------------ jeux
+async function gamesPage() {
+  const s = await call('games');
+  const row = (g) => {
+    const i = h('input', { type: 'checkbox', role: 'switch', checked: g.on, onchange: async () => { try { await call('game_show', { id: g.id, on: i.checked }); toast(`${g.title} ${i.checked ? 'proposé' : 'masqué'}`); } catch (e) { i.checked = !i.checked; toast(e.message, true); } } });
+    return h('div', { class: 'gm' }, h('label', { class: 'switch' }, i, h('span', {}, `${g.emoji} ${g.title}`)), h('div', { class: 'opts' }, g.options.map((o) => {
+      const sel = h('select', { onchange: async () => { try { await call('game_default', { id: g.id, key: o.key, value: sel.value }); o.value = sel.value; mark(); toast('Réglage de départ enregistré'); } catch (e) { sel.value = String(o.value); toast(e.message, true); } } },
+        o.values.map((v) => h('option', { value: String(v) }, String(v))));
+      sel.value = String(o.value);
+      const el = field(o.label, sel);
+      const mark = () => { const own = String(o.value) !== String(o.def); el.classList.toggle('own', own); el.firstChild.data = own ? `${o.label} (d’origine : ${o.def})` : o.label; };
+      mark();
+      return el;
+    })));
+  };
+  const add = () => {
+    const link = h('input', { type: 'text', autocomplete: 'off', placeholder: 'https://www.deezer.com/fr/playlist/…' }), name = h('input', { type: 'text', maxlength: 24 }), mix = h('input', { type: 'checkbox', checked: true });
+    const info = h('p', { class: 'muted small' }, 'La playlist doit être publique. Les musiques sans extrait ou aux paroles explicites sont écartées.');
+    let found = null;
+    const more = h('div', { class: 'stack', hidden: true }, field('Nom affiché dans le jeu', name), h('label', { class: 'switch' }, mix, h('span', {}, 'La mettre aussi dans « Mélange »')));
+    link.addEventListener('input', () => { found = null; more.hidden = true; });
+    dialog('Ajouter une playlist Deezer', h('div', { class: 'stack' }, field('Adresse de la playlist', link), info, more), { ok: 'Continuer', onOk: async () => {
+      if (!found) {
+        found = await call('playlist_check', { link: link.value });
+        info.textContent = `« ${found.title} » : ${pl(found.playable, 'musique jouable', 'musiques jouables')} sur ${n(found.total)}, ${pl(found.artists, 'artiste')}.`;
+        if (!name.value) name.value = [...found.title].slice(0, 24).join('').trim();
+        more.hidden = false; name.focus();
+        return false;
+      }
+      await call('playlist_add', { id: found.id, name: name.value, mix: mix.checked }); toast('Playlist ajoutée'); await gamesPage();
+    } });
+  };
+  const lists = h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'Playlists du Blind test'), h('button', { class: 'btn main', onclick: add }, 'Ajouter une playlist')),
+    s.playlists.length ? h('div', { class: 'list' }, s.playlists.map((p) => {
+      const mix = h('input', { type: 'checkbox', role: 'switch', checked: p.mix, onchange: async () => { try { await call('playlist_mix', { id: p.id, on: mix.checked }); toast(mix.checked ? 'Ajoutée au Mélange' : 'Retirée du Mélange'); } catch (e) { mix.checked = !mix.checked; toast(e.message, true); } } });
+      return h('div', { class: 'item wrap' }, h('div', { class: 'txt' }, h('div', {}, p.name), h('div', { class: 'small muted' }, `${p.title}, ${pl(p.playable, 'musique jouable', 'musiques jouables')} à l’ajout`)), h('label', { class: 'switch' }, mix, h('span', {}, 'dans Mélange')),
+        h('button', { class: 'btn sm bad', onclick: () => confirmBox(`Retirer « ${p.name} » ?`, 'Elle ne sera plus proposée au Blind test. Rien ne change sur Deezer.', 'Retirer', async () => { await call('playlist_remove', { id: p.id }); toast('Playlist retirée'); await gamesPage(); }) }, 'Retirer'));
+    })) : h('p', { class: 'empty' }, 'Aucune pour l’instant.'), h('p', { class: 'muted small' }, `Déjà dans le jeu : ${s.builtin.join(', ')}.`));
+  main.replaceChildren(h('h1', {}, 'Jeux'), h('p', { class: 'muted' }, 'Un jeu éteint n’apparaît plus sur les téléphones ni sur la TV. Les réglages choisis ici sont ceux de départ de chaque salon ; l’hôte peut toujours les changer.'), lists,
+    ...[['societe', 'Jeux de société'], ['fun', 'Jeux fun']].map(([k, t]) => h('div', { class: 'card' }, h('h2', {}, t), h('div', { class: 'list' }, s.games.filter((g) => g.cat === k).map(row)))));
 }
 
 // ------------------------------------------------------------ 5. loto
@@ -363,7 +467,6 @@ async function loto() {
 // ------------------------------------------------------------ 6. réglages
 async function config() {
   const s = await call('config');
-  const cats = [['societe', 'Jeux de société'], ['fun', 'Jeux fun']];
   const sw = (on, label, fn) => { const i = h('input', { type: 'checkbox', role: 'switch', checked: on, onchange: async () => { try { await fn(i.checked); } catch (e) { i.checked = !i.checked; toast(e.message, true); } } }); return h('label', { class: 'switch' }, i, h('span', {}, label)); };
   const missing = (s.sql || []).filter((x) => !x.ok);
   const file = h('input', { type: 'file', accept: '.json', hidden: true, onchange: act(async () => {
@@ -383,8 +486,6 @@ async function config() {
     } });
   };
   main.replaceChildren(h('h1', {}, 'Réglages'),
-    h('div', { class: 'card' }, h('h2', {}, 'Jeux proposés'), h('p', { class: 'muted' }, 'Un jeu éteint n’apparaît plus sur les téléphones ni sur la TV.'),
-      cats.map(([k, t]) => [h('h3', {}, t), h('div', { class: 'games' }, s.games.filter((g) => g.cat === k).map((g) => sw(g.on, `${g.emoji} ${g.title}`, async (on) => { await call('game_show', { id: g.id, on }); toast(`${g.title} ${on ? 'proposé' : 'masqué'}`); })))])),
     h('div', { class: 'cols' },
       h('div', { class: 'card' }, h('h2', {}, 'Accès à cette page'), sw(s.remote, 'Accès de l’extérieur de la maison', async (on) => { await call('remote', { on }); toast(on ? 'Accessible de partout, avec le mot de passe' : 'Réservée à la maison'); }),
         h('p', { class: 'muted small' }, 'Éteint : la page ne s’ouvre que depuis ton réseau. Si ton téléphone est refusé alors qu’il est sur le Wi-Fi, allume cet accès depuis le PC du serveur.'), h('div', {}, h('button', { class: 'btn', onclick: pass }, 'Changer le mot de passe'))),

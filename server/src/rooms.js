@@ -141,7 +141,7 @@ export class Room {
     this.botTimers = new Map();     // pid -> prochain coup prévu d'un robot
     // Réglages choisis par l'hôte, par jeu
     this.options = Object.fromEntries(GAMES.map((g) => [g.id,
-      Object.fromEntries(Object.entries(g.options || {}).map(([k, o]) => [k, o.def]))]));
+      Object.fromEntries(Object.entries(g.options || {}).map(([k, o]) => [k, settings.optionOf(g.id, k, o)]))]));
   }
 
   // ---- état envoyé à tout le monde ----
