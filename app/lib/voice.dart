@@ -204,7 +204,14 @@ class VoiceDirector {
           return c != null && c < a.length ? 'La bonne réponse : ${a[c]}' : null;
         }
       case 'quidenous':
-        if (phase == 'vote') return 'Qui est le plus susceptible de ${s('prompt')} ?';
+        if (phase == 'write') return 'Inventez une question en secret sur votre téléphone !';
+        if (phase == 'vote') return 'Selon vous… ${s('prompt')}';
+        if (phase == 'reveal') {
+          final w = list('winners').map(name).where((n) => n.isNotEmpty).toList();
+          if (w.isEmpty) return 'Personne n’a voté !';
+          return w.length == 1 ? 'C’est ${w.first} !' : 'Égalité entre ${w.sublist(0, w.length - 1).join(', ')} et ${w.last} !';
+        }
+        if (phase == 'titres') return 'Et voici vos titres !';
       case 'droles':
         if (phase == 'write') return s('prompt');
         if (phase == 'vote') return 'Votez pour la réponse la plus drôle !';

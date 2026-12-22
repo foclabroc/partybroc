@@ -118,6 +118,17 @@ class SfxDirector {
     } else if (phase == 'reveal' || phase == 'result') {
       final out = (live['out'] as List?) ?? const [];
       Sfx.instance.play(out.isNotEmpty ? 'buzz' : 'ding');
+    } else if (phase == 'count') {
+      // Selon vous, qui… ? : un « plop » par vote dévoilé
+      final n = (live['drops'] as List?)?.length ?? 0;
+      final start = (live['startMs'] as num?)?.toInt() ?? 700, step = (live['stepMs'] as num?)?.toInt() ?? 500;
+      final late = ((live['duration'] as num?)?.toInt() ?? endsIn) - endsIn;
+      for (var i = 0; i < n; i++) {
+        final at = start + i * step - late;
+        if (at >= 0) _ticks.add(Timer(Duration(milliseconds: at), () => Sfx.instance.play('pop', vol: .8)));
+      }
+    } else if (phase == 'titres') {
+      Sfx.instance.play('applause', vol: .7);
     } else if (phase == 'podium') {
       _celebrate();
     }

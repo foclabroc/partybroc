@@ -74,7 +74,7 @@ Ils se jouent aussi avec des **robots** (Facile ou Malin) quand il manque des jo
 | ✏️ | Duel de dessin | Deux dessinateurs secrets, deux mots différents, côte à côte sur la TV : le plus deviné gagne |
 | 🎭 | Mime express | Mime le mot de ton téléphone (facile ou difficile), les autres devinent (281 mots) |
 | 🧠 | Quiz culture G | 613 questions dans 10 catégories |
-| 👀 | Qui de nous ? | « Qui est le plus susceptible de… ? », votes anonymes (80 questions) |
+| 👀 | Selon vous, qui… ? | « Qui est le plus intelligent ? », « Qui ronfle le plus fort ? » : votes anonymes, thème Noël, vos propres questions (210 questions) |
 | ⚡ | Course de réflexes | 8 épreuves éclair : feu vert, taps, couleurs, cibles, flèches… |
 | 😂 | Réponses drôles | Compléter une phrase, puis voter pour la plus drôle (70 phrases) |
 | 💶 | Le juste prix | Le prix le plus proche d'objets du quotidien (60 objets, en photo) |

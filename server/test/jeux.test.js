@@ -1,4 +1,4 @@
-// Tests des jeux Qui de nous ?, Réponses drôles, Course de réflexes, Dessin à deviner
+// Tests des jeux Selon vous, qui… ?, Réponses drôles, Course de réflexes, Dessin à deviner
 // (délais ÷10, base obligatoire). Les temps de réaction envoyés restent petits :
 // le serveur les borne à « temps réellement écoulé + 300 ms ».   PB_DB_URL=postgresql://… node test/jeux.test.js
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ const gm = (c, m) => c.send({ t: 'game_msg', m });
 const live = (tv, cond, ms = 4000) => tv.room((r) => r.game && cond(r.game, r), ms);
 
 try {
-  // ================= Qui de nous ?
+  // ================= Selon vous, qui… ?
   {
     const { tv, ps } = await setup(['Ana', 'Ben', 'Cléo', 'Dan']);
     const [a, b, c, d] = ps;
@@ -47,18 +47,18 @@ try {
     assert.ok(!('tally' in g), 'votes cachés avant la révélation');
     assert.ok(!JSON.stringify(g).includes(`"${c.pid}":`), 'pas de « qui a voté pour qui »');
     gm(d, { t: 'qdn_vote', r: 0, pid: c.pid });
-    g = (await live(tv, (g) => g.phase === 'reveal' && g.index === 0)).room.game;
+    g = (await live(tv, (g) => g.id === 'quidenous' && g.phase === 'reveal' && g.index === 0)).room.game;
     assert.deepEqual(g.winners, [c.pid]);
     assert.equal(g.tally[0].count, 3);
     const gainOf = (pid) => g.ranking.find((x) => x.pid === pid).gain;
     assert.equal(gainOf(a.pid), 100); assert.equal(gainOf(c.pid), 50); assert.equal(gainOf(d.pid), 100); assert.equal(gainOf(b.pid), 100);
-    step('Qui de nous ? : vote pour soi refusé, votes anonymes, majorité +100, le plus désigné +50');
+    step('Selon vous, qui… ? : vote pour soi refusé, votes anonymes, majorité +100, le plus désigné +50');
     tv.flush();
     gm(a, { t: 'game_end' });
     await live(tv, (g) => g.phase === 'podium');
     gm(a, { t: 'game_skip' });
     await tv.room((r) => r.phase === 'lobby');
-    step('Qui de nous ? : arrêt par l’hôte, podium, retour au salon');
+    step('Selon vous, qui… ? : arrêt par l’hôte, podium, retour au salon');
     for (const x of [tv, ...ps]) x.close();
   }
 
