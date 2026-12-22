@@ -283,7 +283,7 @@ class _SnkBoardViewState extends State<SnkBoardView> {
               shape: BoxShape.circle,
               boxShadow: [
                 if (now) BoxShadow(color: Pb.yellow.withValues(alpha: .95), blurRadius: 18, spreadRadius: 3),
-                const BoxShadow(color: Colors.black54, blurRadius: 10, offset: Offset(0, 6)),
+                const BoxShadow(color: Colors.black45, offset: Offset(0, 5)),
               ],
             ),
             child: PbAvatar(size: s, emoji: pv.emoji, color: pv.color, photoPath: pv.photo),

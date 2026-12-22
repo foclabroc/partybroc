@@ -859,7 +859,7 @@ class _LobbyView extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('On joue au', style: Lt.t(14, color: Lt.muted)),
-                  Text(game?.title ?? 'Choisis un jeu', style: Lt.t(21, weight: 700, height: 1.15), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  Text(game?.fullTitle ?? 'Choisis un jeu', style: Lt.t(21, weight: 700, height: 1.15), maxLines: 2, overflow: TextOverflow.ellipsis),
                   if (game != null) ...[
                     const SizedBox(height: 3),
                     _MinPlayers(min: game.min, enough: room.playersFor(game) >= game.min),
@@ -874,6 +874,19 @@ class _LobbyView extends StatelessWidget {
               ),
             ]),
           ),
+          // Règles du jeu choisi sur la TV (affichées au choix du jeu, à remontrer ou cacher)
+          if (game != null && gameRules.containsKey(game.id)) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                send({'t': 'tv_rules', 'on': !room.rules});
+              },
+              icon: Text(room.rules ? '✖️' : '📖'),
+              label: Text(room.rules ? 'Cacher les règles de la TV' : 'Règles sur la TV'),
+            ),
+          ],
           if (game != null && (game.options.isNotEmpty || (game.id == 'loto' && room.perm))) ...[
             const SizedBox(height: 10),
             _LtCard(
@@ -927,7 +940,7 @@ class _LobbyView extends StatelessWidget {
               _GameEmoji(emoji: game?.emoji ?? '🎲', size: 84),
               const SizedBox(height: 10),
               Text('On va jouer au', style: Lt.t(15, color: Lt.muted)),
-              Text(game?.title ?? '…', textAlign: TextAlign.center, style: Lt.t(24, weight: 700)),
+              Text(game?.fullTitle ?? '…', textAlign: TextAlign.center, style: Lt.t(24, weight: 700)),
               const SizedBox(height: 6),
               Text(
                 '${room.host?.name ?? 'L’hôte'} choisit le jeu. ${room.perm ? 'Ça va commencer !' : 'Regarde la TV !'}',
@@ -1476,7 +1489,7 @@ class _GameTile extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Flexible(child: Text(g.title, style: Lt.t(18, weight: 700))),
+                  Flexible(child: Text(g.fullTitle, style: Lt.t(18, weight: 700))),
                   const SizedBox(width: 8),
                   _MinPlayers(min: g.min, enough: players >= g.min),
                 ]),

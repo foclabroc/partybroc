@@ -593,7 +593,7 @@ class _ChvBoardViewState extends State<ChvBoardView> with SingleTickerProviderSt
           top: y - 30,
           child: Stack(clipBehavior: Clip.none, children: [
             Container(
-              decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black45, blurRadius: 8)]),
+              decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: Colors.black38, offset: Offset(0, 4))]),
               child: PbAvatar(size: 60, emoji: pv.emoji, color: pv.color, photoPath: pv.photo),
             ),
             if (team.pids.length > 1)

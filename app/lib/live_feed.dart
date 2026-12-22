@@ -206,7 +206,7 @@ class ChatBubble extends StatelessWidget {
           color: Pb.cardHi.withValues(alpha: .95),
           borderRadius: BorderRadius.circular(28 * scale),
           border: Border.all(color: Pb.playerColor(m.color), width: 3 * scale),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 18 * scale)],
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .3), offset: Offset(0, 4 * scale))],
         ),
         child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(m.emoji, style: TextStyle(fontSize: 40 * scale, height: 1.1)),

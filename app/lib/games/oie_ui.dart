@@ -195,7 +195,7 @@ class _OieBoardViewState extends State<OieBoardView> {
               shape: BoxShape.circle,
               boxShadow: [
                 if (now) BoxShadow(color: Pb.yellow.withValues(alpha: .9), blurRadius: 18, spreadRadius: 3),
-                const BoxShadow(color: Colors.black54, blurRadius: 10, offset: Offset(0, 6)),
+                const BoxShadow(color: Colors.black45, offset: Offset(0, 5)),
               ],
             ),
             child: PbAvatar(size: s, emoji: pv.emoji, color: pv.color, photoPath: pv.photo),

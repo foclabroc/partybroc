@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -362,4 +364,124 @@ void showRules(BuildContext context, String gameId) {
       ),
     ),
   );
+}
+
+/// Règles du jeu choisi en grand sur la TV (au salon) : affichées quand l'hôte
+/// choisit un jeu, ou avec son bouton « Règles sur la TV ». Les sections sont
+/// réparties en 3 colonnes, le tout rétrécit si c'est trop long.
+class TvRules extends StatelessWidget {
+  const TvRules({super.key, required this.gameId, required this.code, this.host});
+  final String gameId, code;
+  final String? host;
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, sections) = gameRules[gameId]!;
+    // Sections en colonnes, dans l'ordre de lecture : 3 ou 4 colonnes, découpées
+    // pour que la plus haute soit la plus courte (hauteur estimée en lignes)
+    double height((String, List<String>) s, int perLine) =>
+        1.8 + s.$2.fold<double>(0, (a, l) => a + .3 + (l.length / perLine).ceil());
+    (List<List<(String, List<String>)>>, double) split(int n, int perLine) {
+      final h = [for (final s in sections) height(s, perLine)];
+      // meilleur découpage en n morceaux contigus (petit nombre de sections : on essaie tout)
+      List<int>? bestCuts;
+      var bestMax = double.infinity;
+      void go(int from, int left, List<int> cuts) {
+        if (left == 1) {
+          final all = [...cuts, sections.length];
+          var start = 0, mx = 0.0;
+          for (final e in all) {
+            mx = max(mx, h.sublist(start, e).fold<double>(0, (a, b) => a + b));
+            start = e;
+          }
+          if (mx < bestMax) (bestMax, bestCuts) = (mx, all);
+          return;
+        }
+        for (var e = from; e <= sections.length; e++) {
+          go(e, left - 1, [...cuts, e]);
+        }
+      }
+      go(0, n, []);
+      final cols = <List<(String, List<String>)>>[];
+      var start = 0;
+      for (final e in bestCuts!) {
+        if (e > start) cols.add(sections.sublist(start, e));
+        start = e;
+      }
+      return (cols, bestMax);
+    }
+    // ~21 lignes tiennent dans une colonne ; on garde la disposition qui rétrécit le moins
+    final (c3, h3) = split(3, 34);
+    final (c4, h4) = split(4, 25);
+    final four = h4 < h3 * .82 && h3 > 21;
+    final ordered = four ? c4 : c3;
+    // trop long : on écrit plus large puis tout rétrécit, pour garder toute la largeur
+    final widen = max(1.0, (four ? h4 : h3) / 21);
+    Widget section((String, List<String>) s) => Container(
+          margin: const EdgeInsets.only(bottom: 26),
+          padding: const EdgeInsets.fromLTRB(30, 24, 30, 18),
+          decoration: BoxDecoration(color: Lt.card, borderRadius: BorderRadius.circular(32), boxShadow: Lt.shadow),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(s.$1, style: Lt.t(38, weight: 700, color: Lt.pink)),
+            const SizedBox(height: 10),
+            for (final l in s.$2)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('•  ', style: Lt.t(30, weight: 700, color: Lt.blue)),
+                  Expanded(child: Text(l, style: Lt.t(30, height: 1.3))),
+                ]),
+              ),
+          ]),
+        );
+    return Container(
+      color: Lt.bg,
+      padding: const EdgeInsets.fromLTRB(70, 50, 70, 40),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Text('📖 Règles', style: Lt.t(44, weight: 700, color: Lt.muted)),
+          const SizedBox(width: 30),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(title, style: Lt.t(72, weight: 700, height: 1.1)),
+            ),
+          ),
+          const SizedBox(width: 30),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+            decoration: BoxDecoration(color: Lt.blue, borderRadius: BorderRadius.circular(28)),
+            child: Text('Code : $code', style: Lt.t(40, weight: 700, color: Colors.white)),
+          ),
+        ]),
+        const SizedBox(height: 30),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (_, c) => FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: c.maxWidth * sqrt(widen),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final (i, col) in ordered.indexed) ...[
+                    if (i > 0) const SizedBox(width: 30),
+                    Expanded(child: Column(children: [for (final s in col) section(s)])),
+                  ],
+                  for (var i = ordered.length; i < 3; i++) ...[
+                    const SizedBox(width: 30),
+                    const Expanded(child: SizedBox()),
+                  ],
+                ]),
+              ),
+            ),
+          ),
+        ),
+        Text(
+          '${host ?? 'L’hôte'} peut cacher les règles depuis son téléphone · elles disparaissent au lancement de la partie',
+          style: Lt.t(26, color: Lt.muted),
+        ),
+      ]),
+    );
+  }
 }

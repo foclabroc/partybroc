@@ -80,6 +80,7 @@ class GameInfo {
   GameInfo.fromJson(Map<String, dynamic> j)
       : id = j['id'] as String,
         title = j['title'] as String,
+        aka = (j['aka'] as String?) ?? '',
         emoji = j['emoji'] as String,
         min = (j['min'] as num).toInt(),
         ready = j['ready'] == true,
@@ -93,7 +94,11 @@ class GameInfo {
 
   final String id;
   final String title;
+  final String aka; // vrai nom du jeu d'origine (ex. Uno), affiché entre parenthèses
   final String emoji;
+
+  /// « Broc-Pioche (Uno) »
+  String get fullTitle => aka.isEmpty ? title : '$title ($aka)';
   final String cat; // onglet : 'societe' (Jeux de société) ou 'fun' (Jeux fun)
   final bool bots; // les robots jouent à ce jeu (avec les réglages actuels)
   final int min;
@@ -128,6 +133,7 @@ class RoomView {
         teams = j['teams'] == null ? null : TeamsView.fromJson(j['teams'] as Map<String, dynamic>),
         soiree = j['soiree'] == null ? null : SoireeView.fromJson(j['soiree'] as Map<String, dynamic>),
         board = j['board'] == true,
+        rules = j['rules'] == true,
         games = [for (final g in j['games'] as List) GameInfo.fromJson(g as Map<String, dynamic>)],
         players = [for (final p in j['players'] as List) PlayerView.fromJson(p as Map<String, dynamic>)];
 
@@ -145,6 +151,7 @@ class RoomView {
   final TeamsView? teams; // null = pas d'équipes
   final SoireeView? soiree; // null = pas de soirée enchaînée
   final bool board; // l'hôte affiche le classement sur la TV
+  final bool rules; // règles du jeu choisi affichées sur la TV
 
   GameInfo? gameById(String id) => games.where((g) => g.id == id).firstOrNull;
 

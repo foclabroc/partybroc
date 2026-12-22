@@ -70,7 +70,7 @@ class LotoBall extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: lotoBallGradient(c, noel: noel),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .45), blurRadius: size * .12, offset: Offset(0, size * .06))],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .4), offset: Offset(0, size * .05))],
       ),
       alignment: Alignment.center,
       child: Container(

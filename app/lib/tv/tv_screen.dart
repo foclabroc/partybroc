@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../games/blindtest_ui.dart';
 import '../games/common_ui.dart';
 import '../games/draw_board.dart';
+import '../games/rules.dart';
 import '../games/tv_game.dart';
 import '../live_feed.dart';
 import '../models.dart';
@@ -264,7 +265,8 @@ class _TvScreenState extends State<TvScreen> {
       _sock.send({'t': 'tv_game_msg', 'm': {'t': 'tv_stop'}});
     } else {
       await Music.instance.pause();
-      SystemNavigator.pop();
+      _sock.dispose(); // l'écran quitte le salon tout de suite
+      if (!await quitApp()) SystemNavigator.pop();
     }
   }
 
@@ -323,6 +325,8 @@ class _TvScreenState extends State<TvScreen> {
                   TvSoiree(room: _room!)
                 else if (_room!.board)
                   TvBoard(room: _room!)
+                else if (_room!.rules && gameRules.containsKey(_room!.selectedGame))
+                  TvRules(gameId: _room!.selectedGame!, code: _room!.code, host: _room!.host?.name)
                 else
                   _Lobby(
                     room: _room!,
@@ -591,7 +595,7 @@ class _GameHero extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(g?.title ?? 'Jeu à choisir', style: Lt.t(84, weight: 700, height: 1.15)),
+              child: Text(g?.fullTitle ?? 'Jeu à choisir', style: Lt.t(84, weight: 700, height: 1.15)),
             ),
             if (g != null && g.pitch.isNotEmpty)
               Text(g.pitch, maxLines: 1, overflow: TextOverflow.ellipsis, style: Lt.t(28, color: Lt.muted)),

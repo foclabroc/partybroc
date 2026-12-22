@@ -30,7 +30,7 @@ class MemGrid extends StatelessWidget {
               decoration: BoxDecoration(
                 color: memColors[cells[r * cols + c]['c']] ?? Pb.card,
                 borderRadius: BorderRadius.circular(cell * .16),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .25), blurRadius: cell * .08, offset: Offset(0, cell * .03))],
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .25), offset: Offset(0, cell * .03))],
               ),
               child: cells[r * cols + c]['i'] != null
                   ? PbPhoto(id: cells[r * cols + c]['i'] as String, emoji: cells[r * cols + c]['e'] as String, size: cell * .8, radius: cell * .08)

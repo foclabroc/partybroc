@@ -189,7 +189,8 @@ class Lt {
   static TextStyle t(double size, {double weight = 500, Color color = ink, double? height}) => Pb.t(size, weight: weight, color: color, height: height);
 
   /// Ombre douce des cartes blanches
-  static const shadow = [BoxShadow(color: Color(0x1426213A), blurRadius: 24, offset: Offset(0, 8))];
+  // Sans flou : beaucoup de cartes floues à la fois font ramer / clignoter la TV
+  static const shadow = [BoxShadow(color: Color(0x1626213A), offset: Offset(0, 5))];
 
   /// Couleur pâle derrière un avatar emoji (d'après la couleur du joueur)
   static Color soft(Color c) => Color.lerp(c, Colors.white, .72)!;

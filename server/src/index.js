@@ -432,6 +432,7 @@ const handlers = {
     const { room, player: p } = ws.ctx;
     if (!p || room.hostPid !== p.pid || !gameById(m.game) || room.game) return;
     room.selectedGame = m.game;
+    room.showRules(true);
     room.broadcast();
   },
 
@@ -459,6 +460,14 @@ const handlers = {
     const { room, player: p } = ws.ctx;
     if (!p || room.hostPid !== p.pid || room.game) return;
     room.showBoard(m.on === true);
+    room.broadcast();
+  },
+
+  // Règles du jeu choisi sur l'écran TV (au salon seulement)
+  tv_rules(ws, m) {
+    const { room, player: p } = ws.ctx;
+    if (!p || room.hostPid !== p.pid || room.game) return;
+    room.showRules(m.on === true);
     room.broadcast();
   },
 

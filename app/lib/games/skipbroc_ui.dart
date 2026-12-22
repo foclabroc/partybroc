@@ -50,7 +50,7 @@ class SbrCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: _paper,
           borderRadius: BorderRadius.circular(width * .12),
-          boxShadow: [BoxShadow(color: Colors.black54, blurRadius: width * .12, offset: Offset(0, width * .05))],
+          boxShadow: [BoxShadow(color: Colors.black45, offset: Offset(0, width * .04))],
         ),
         child: Padding(
           padding: EdgeInsets.all(width * .07),

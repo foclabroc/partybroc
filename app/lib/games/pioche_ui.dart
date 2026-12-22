@@ -53,7 +53,7 @@ class PchCard extends StatelessWidget {
           borderRadius: r,
           boxShadow: [
             if (glow) BoxShadow(color: Pb.yellow.withValues(alpha: .8), blurRadius: w * .25, spreadRadius: w * .03),
-            BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: w * .08, offset: Offset(0, w * .04)),
+            BoxShadow(color: Colors.black.withValues(alpha: .3), offset: Offset(0, w * .04)),
           ],
         ),
         child: Image.asset(
@@ -86,7 +86,7 @@ class PchBack extends StatelessWidget {
         height: w * 1.5,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(w * .12),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: w * .08, offset: Offset(0, w * .04))],
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .3), offset: Offset(0, w * .04))],
         ),
         child: Image.asset(
           'assets/cards/back.webp',

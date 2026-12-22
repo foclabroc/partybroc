@@ -73,7 +73,9 @@ class ScrTile extends StatelessWidget {
           colors: pending ? const [Color(0xFFFFF6A8), Color(0xFFF5D84A)] : const [_tile, _tile2],
         ),
         border: ring == null ? null : Border.all(color: ring!, width: math.max(1.5, size * .07)),
-        boxShadow: [BoxShadow(color: Colors.black45, blurRadius: size * .06, offset: Offset(0, size * .04))],
+        // Ombre nette (sans flou) : des dizaines d'ombres floues faisaient clignoter la TV
+        // (comme le tableau du Loto en 0.39.1)
+        boxShadow: [BoxShadow(color: Colors.black38, offset: Offset(0, size * .04))],
       ),
       child: Stack(children: [
         Center(
@@ -298,7 +300,7 @@ class ScrTv extends StatelessWidget {
               ]),
               if (ph == 'turn') ...[
                 const SizedBox(height: 8),
-                TimeBar(endsIn: live.endsIn, duration: live.duration, height: 8),
+                RepaintBoundary(child: TimeBar(endsIn: live.endsIn, duration: live.duration, height: 8)),
               ],
               const SizedBox(height: 16),
               for (final p in players)
@@ -330,7 +332,8 @@ class ScrTv extends StatelessWidget {
                     ]),
                   ),
               const SizedBox(height: 10),
-              AnimatedSwitcher(
+              RepaintBoundary(
+                  child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 300),
                 child: Container(
                   key: ValueKey(live.i('seq')),
@@ -340,7 +343,7 @@ class ScrTv extends StatelessWidget {
                   decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(22)),
                   child: Text(scrLastText(room, live), maxLines: 2, overflow: TextOverflow.ellipsis, style: Pb.t(32, weight: 600, color: _tileInk)),
                 ),
-              ),
+              )),
               const SizedBox(height: 16),
               Text('DERNIERS COUPS', style: Pb.t(18, weight: 600, color: Pb.muted).copyWith(letterSpacing: 1.5)),
               const SizedBox(height: 8),

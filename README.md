@@ -54,16 +54,16 @@ Ils se jouent aussi avec des **robots** (Facile ou Malin) quand il manque des jo
 
 | | Jeu | En bref |
 |---|---|---|
-| 🃏 | Broc-Pioche | Jeu de cartes type UNO : cumul des +2/+4, « Dernière carte ! » à annoncer |
+| 🃏 | Broc-Pioche (Uno) | Jeu de cartes type UNO : cumul des +2/+4, « Dernière carte ! » à annoncer |
 | 📸 | Photo roulette | Chacun choisit des photos de sa galerie : à qui est celle-ci ? |
 | 🪿 | Jeu de l'oie | Les 63 cases classiques, plus des cases Défi avec une question de quiz |
 | 🎱 | Loto | Cartons français 3 × 9, boulier sur la TV ; ou mode « cartons papier » |
 | 🐍 | Serpents et échelles | 100 cases, 8 échelles et 8 serpents |
 | 🐴 | Petits chevaux | Plateau français, escalier de 1 à 6, équipes par couleur au-delà de 4 joueurs |
-| 🎲 | Yams | 5 dés, 3 lancers, 13 cases à remplir |
-| 🌈 | Skip-Broc | Jeu de cartes type Skip-Bo : vider son talon le premier |
-| 🔤 | Scrabroc | Jeu de lettres type Scrabble, dictionnaire de 311 000 mots |
-| 🂫 | Le Pouilleux | Faire des paires et ne pas finir avec le valet de pique |
+| 🎲 | Yams (Yahtzee) | 5 dés, 3 lancers, 13 cases à remplir |
+| 🌈 | Skip-Broc (Skip-Bo) | Jeu de cartes type Skip-Bo : vider son talon le premier |
+| 🔤 | Scrabroc (Scrabble) | Jeu de lettres type Scrabble, dictionnaire de 311 000 mots |
+| 🂫 | Le Pouilleux (Mistigri) | Faire des paires et ne pas finir avec le valet de pique |
 | 💩 | Le tas de merde | Jeu de rapidité : un carré, et tout le monde tape |
 
 ### 🎉 Jeux fun (21)

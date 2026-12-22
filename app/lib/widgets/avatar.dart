@@ -53,7 +53,8 @@ class PbAvatar extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: c,
-          boxShadow: light ? null : [BoxShadow(color: c.withValues(alpha: .45), blurRadius: size * .18)],
+          // halo net (sans flou) : des dizaines d'avatars aux ombres floues faisaient ramer la TV
+          boxShadow: light ? null : [BoxShadow(color: c.withValues(alpha: .35), spreadRadius: size * .04)],
         ),
         child: ClipOval(child: inner),
       ),

@@ -34,6 +34,26 @@ try {
   const r = await tv.room((r) => r.game?.phase === 'podium');
   assert.equal(r.room.board, false);
   step('Lancer un jeu cache le classement ; pas de classement pendant une partie');
+  // ---- règles sur la TV ----
+  a.send({ t: 'game_msg', m: { t: 'game_skip' } });
+  await tv.room((r) => !r.game);
+  a.send({ t: 'select_game', game: 'pioche' });
+  await tv.room((r) => r.selectedGame === 'pioche' && r.rules === true);
+  a.send({ t: 'tv_board', on: true });
+  await tv.room((r) => r.board === true && r.rules === false);
+  a.send({ t: 'tv_rules', on: true });
+  await tv.room((r) => r.rules === true && r.board === false);
+  b.send({ t: 'tv_rules', on: false }); // pas l'hôte : ignoré
+  await sleep(200);
+  a.send({ t: 'tv_rules', on: false });
+  await tv.room((r) => r.rules === false);
+  a.send({ t: 'tv_rules', on: true });
+  await tv.room((r) => r.rules === true);
+  a.send({ t: 'start_game' });
+  await tv.room((r) => r.game && r.rules === false);
+  a.send({ t: 'game_msg', m: { t: 'game_end' } });
+  await tv.room((r) => r.game?.phase === 'podium');
+  step('Règles sur la TV : au choix du jeu, par l’hôte, cachées par le classement et au lancement');
   // ---- l'hôte passe la main ----
   a.send({ t: 'game_msg', m: { t: 'game_skip' } });
   const bpid = (await tv.room((r) => !r.game)).room.players.find((p) => p.name === 'Ben').pid;

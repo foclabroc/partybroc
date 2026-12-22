@@ -13,3 +13,6 @@ Future<TvUpdate?> checkTvUpdate() async => null;
 Future<void> installTvUpdate(TvUpdate u, void Function(double progress) onProgress) async {}
 
 Future<bool> openInstallSettings() async => false;
+
+/// Quitter vraiment l'appli Android (rien sur le web)
+Future<bool> quitApp() async => false;

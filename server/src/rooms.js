@@ -131,6 +131,8 @@ export class Room {
     this.soiree = null;             // soirée enchaînée en cours
     this.board = false;             // classement affiché sur la TV (demandé par l'hôte)
     this.boardTimer = null;
+    this.rules = false;             // règles du jeu choisi affichées sur la TV
+    this.rulesTimer = null;
     this.chatLog = [];              // 30 derniers messages (pour qui arrive en cours)
     this.chatSeq = 0;
     this.used = {};                 // contenu déjà servi ce soir, par table (Set d'id)
@@ -150,12 +152,13 @@ export class Room {
       hostPid: this.hostPid,
       tvConnected: this.tvs.size > 0,
       selectedGame: this.selectedGame,
-      games: GAMES.map((g) => ({ id: g.id, title: g.title, emoji: g.emoji, min: g.min, ready: g.ready, pitch: g.pitch, cat: g.cat, options: g.options || {}, bots: this.botsPlay(g) })),
+      games: GAMES.map((g) => ({ id: g.id, title: g.title, aka: g.aka || '', emoji: g.emoji, min: g.min, ready: g.ready, pitch: g.pitch, cat: g.cat, options: g.options || {}, bots: this.botsPlay(g) })),
       options: this.options[this.selectedGame] || {},
       game: this.game ? this.game.publicState() : null,
       teams: this.teams.on ? this.teamsView() : null,
       soiree: this.soireeView(),
       board: this.board,
+      rules: this.rules,
       maxPlayers: config.maxPlayers,
       players: [...this.players.values()]
         .sort((a, b) => a.joinedAt - b.joinedAt)
@@ -424,12 +427,27 @@ export class Room {
   showBoard(on) {
     clearTimeout(this.boardTimer);
     this.board = !!on;
-    if (this.board) this.boardTimer = setTimeout(() => { this.board = false; this.broadcast(); }, 60_000);
+    if (this.board) {
+      this.boardTimer = setTimeout(() => { this.board = false; this.broadcast(); }, 60_000);
+      this.showRules(false);
+    }
+  }
+
+  // Règles du jeu choisi sur la TV : au choix d'un jeu, ou par l'hôte ; cachées
+  // par lui, au lancement, par le classement ou au bout de 90 s
+  showRules(on) {
+    clearTimeout(this.rulesTimer);
+    this.rules = !!on;
+    if (this.rules) {
+      this.rulesTimer = setTimeout(() => { this.rules = false; this.broadcast(); }, 90_000);
+      if (this.board) this.showBoard(false);
+    }
   }
 
   async startGame() {
     const g = gameById(this.selectedGame);
     this.showBoard(false);
+    this.showRules(false);
     if (!g || !g.ready) throw new Error(`${g?.title ?? 'Ce jeu'} arrive bientôt !`);
     if (this.game || this.starting) throw new Error('Une partie est déjà en cours');
     if (this.playersFor(g) < g.min) throw new Error(`Il faut au moins ${g.min} joueurs`);
@@ -615,6 +633,7 @@ export class RoomManager {
     room.unbenchBots();
     clearTimeout(room.soiree?.timer);
     clearTimeout(room.boardTimer);
+    clearTimeout(room.rulesTimer);
     this.rooms.delete(room.code);
     const saves = [];
     for (const p of room.players.values()) {

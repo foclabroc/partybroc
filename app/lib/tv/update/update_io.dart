@@ -78,3 +78,15 @@ Future<void> installTvUpdate(TvUpdate u, void Function(double progress) onProgre
 }
 
 Future<bool> openInstallSettings() async => (await _channel.invokeMethod<bool>('openInstallSettings')) ?? false;
+
+/// Quitter vraiment l'appli Android : ferme la tâche et arrête le processus. Avec un simple
+/// « retour », Android gardait le processus en vie (« Forcer l'arrêt » restait actif) et, après
+/// une mise à jour, on avait parfois l'impression d'avoir deux PartyBroc en même temps.
+Future<bool> quitApp() async {
+  if (!Platform.isAndroid) return false;
+  try {
+    return await _channel.invokeMethod<bool>('quit') ?? false;
+  } catch (_) {
+    return false;
+  }
+}

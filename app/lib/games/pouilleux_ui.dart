@@ -290,7 +290,7 @@ class PouCard extends StatelessWidget {
           borderRadius: radius,
           boxShadow: [
             if (ring != null) BoxShadow(color: ring!, spreadRadius: math.max(2, w * .045)),
-            BoxShadow(color: Colors.black.withValues(alpha: .45), blurRadius: w * .12, offset: Offset(0, w * .05)),
+            BoxShadow(color: Colors.black.withValues(alpha: .4), offset: Offset(0, w * .04)),
           ],
         ),
         child: ClipRRect(borderRadius: radius, child: face),

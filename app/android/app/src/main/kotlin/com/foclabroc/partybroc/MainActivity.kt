@@ -71,6 +71,14 @@ class MainActivity : FlutterActivity() {
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                         result.success(tryStart(intent))
                     }
+                    "quit" -> {
+                        // Quitter vraiment : fermer la tâche puis arrêter le processus
+                        result.success(true)
+                        finishAndRemoveTask()
+                        android.os.Handler(mainLooper).postDelayed({
+                            android.os.Process.killProcess(android.os.Process.myPid())
+                        }, 400)
+                    }
                     else -> result.notImplemented()
                 }
             } catch (e: Exception) {
