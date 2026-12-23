@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { config } from './config.js';
 import { imgFile, loadImages, allImgIds } from './images.js';
+import { saveSeen } from './seen.js';
 import { db } from './db.js';
 import { NICKNAMES } from './games/loto.js';
 import {
@@ -697,6 +698,7 @@ async function stop() {
   clearInterval(beat);
   await Promise.all([...rooms.rooms.values()].map((r) => rooms.close(r)));
   await db.close();
+  saveSeen();
   process.exit(0);
 }
 // Filet de sécurité : une erreur imprévue est notée dans le journal au lieu d'arrêter le serveur pour tout le monde

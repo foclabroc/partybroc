@@ -5,6 +5,7 @@
 //          → reveal (pochette, artiste, titre ; l'extrait continue) → … → podium.
 // Les mauvaises réponses viennent de la même playlist (même époque, même style).
 import { fastTimings, shuffle, BaseGame } from './common.js';
+import { pickFresh, seen } from '../seen.js';
 import { loadTracks, freshPreview, fold, cleanAlbum } from '../deezer.js';
 import { settings } from '../settings.js';
 
@@ -95,12 +96,10 @@ export class BlindTestGame extends BaseGame {
       .map((t) => ({ ...t, kind: left[t.group], left: left[t.group] === 'film' ? cleanAlbum(t.album) : t.artist }))
       .filter((t) => t.left && t.left.length <= 40);
     if (pool.length < 8) throw new Error('Pas assez de musiques dans cette playlist pour le moment, essaie une autre');
-    // Pas deux fois la même musique dans la soirée
-    room.used.blindtest ??= new Set();
-    let fresh = pool.filter((t) => !room.used.blindtest.has(t.id));
-    if (fresh.length < n + 3) { room.used.blindtest.clear(); fresh = pool; }
+    // Les musiques jamais passées d'abord, puis les plus anciennes
+    room.used.blindtest ??= seen('blindtest');
     // Mélange : on alterne les playlists pour varier
-    const picks = shuffle([...fresh]);
+    const picks = pickFresh(pool, pool.length, room.used.blindtest);
     return new BlindTestGame(room, hooks, { name, pool, picks, count: Math.min(n, picks.length), listen: listenMs(opts?.listen) });
   }
 

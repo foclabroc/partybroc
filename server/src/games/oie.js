@@ -7,6 +7,7 @@
 // Le premier sur la 63 gagne ; les autres sont classés selon leur case.
 import crypto from 'node:crypto';
 import { db } from '../db.js';
+import { pickFresh } from '../seen.js';
 import { BaseGame, botMs, fastTimings, shuffle } from './common.js';
 
 export const OIE = fastTimings({
@@ -38,9 +39,9 @@ export class OieGame extends BaseGame {
     // Questions des cases Défi (sans base : les cases Défi sont des cases normales)
     let questions = [];
     if (db.enabled()) {
-      const rows = await db.quizQuestions(20, [...room.usedQuiz]);
+      const rows = await db.quizQuestions(5000, []);
       if (rows) {
-        questions = rows.map((r) => {
+        questions = pickFresh(rows, 20, room.usedQuiz).map((r) => {
           const answers = shuffle([r.good, ...r.bad]);
           return { id: r.id, text: r.question, answers, correct: answers.indexOf(r.good) };
         });

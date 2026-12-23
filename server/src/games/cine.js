@@ -3,6 +3,7 @@
 // l'année et le genre ; une bonne réponse après l'indice rapporte moins.
 // Phases : intro → load (l'image se charge sur la TV) → ask → reveal → … → podium.
 import { fastTimings, shuffle, BaseGame } from './common.js';
+import { pickFresh, seen } from '../seen.js';
 import { CINE_CATEGORIES, loadFilms, filmScene } from '../tmdb.js';
 import { fold } from '../deezer.js';
 
@@ -56,20 +57,18 @@ export class CineGame extends BaseGame {
     const name = CINE_CHOICES.includes(opts?.categorie) ? opts.categorie : CINE_CHOICES[0];
     const cats = name === 'Mélange' ? CINE_CATEGORIES : CINE_CATEGORIES.filter((c) => c.name === name);
     const lists = await Promise.allSettled(cats.map((c) => loadFilms(c)));
-    const seen = new Set();
+    const ids = new Set();
     const pool = [];
     for (const f of lists.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value)) {
-      if (!seen.has(f.id)) { seen.add(f.id); pool.push(f); }
+      if (!ids.has(f.id)) { ids.add(f.id); pool.push(f); }
     }
     if (pool.length < 8) {
       const err = lists.find((r) => r.status === 'rejected')?.reason;
       throw new Error(err?.message || 'TMDB ne répond pas, réessaie dans un instant');
     }
-    room.used.cine ??= new Set();
-    let fresh = pool.filter((f) => !room.used.cine.has(f.id));
-    if (fresh.length < n + 3) { room.used.cine.clear(); fresh = pool; }
+    room.used.cine ??= seen('cine');
     return new CineGame(room, hooks, {
-      name, pool, picks: shuffle([...fresh]), count: Math.min(n, fresh.length),
+      name, pool, picks: pickFresh(pool, pool.length, room.used.cine), count: Math.min(n, pool.length),
       ask: askMs(opts?.temps), hint: opts?.indice !== 'Sans',
     });
   }

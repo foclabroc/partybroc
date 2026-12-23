@@ -1,6 +1,7 @@
 // Zoom mystère : un emoji énorme, très zoomé, qui se dézoome petit à petit.
 // Un seul essai parmi 4 noms : plus on trouve tôt, plus on marque.
 import { fastTimings, shuffle } from './common.js';
+import { pickFresh, seen } from '../seen.js';
 import { RoundGame } from './round.js';
 import { EMOJI_FAMILIES, ALL_EMOJIS, photoOf } from './emojis.js';
 
@@ -25,11 +26,9 @@ export class ZoomGame extends RoundGame {
   constructor(room, hooks, opts) {
     const count = ZOOM.rounds.includes(opts?.rounds) ? opts.rounds : ZOOM.defaultRounds;
     super(room, hooks, { id: 'zoom', count, answerType: 'zoom_pick', ...ZOOM });
-    // Pas deux fois le même emoji dans la soirée (tant qu'il en reste)
-    room.used.zoom ??= new Set();
-    let pool = ALL_EMOJIS.filter((x) => !room.used.zoom.has(x.e));
-    if (pool.length < count) { room.used.zoom.clear(); pool = [...ALL_EMOJIS]; }
-    this.items = shuffle(pool).slice(0, count);
+    // Pas deux fois le même emoji tant qu'il en reste
+    room.used.zoom ??= seen('zoom');
+    this.items = shuffle(pickFresh(ALL_EMOJIS, count, room.used.zoom, (x) => x.e));
     for (const x of this.items) room.used.zoom.add(x.e);
   }
 

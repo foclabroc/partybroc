@@ -7,6 +7,7 @@
 // Le premier à zéro est éliminé.
 import crypto from 'node:crypto';
 import { db } from '../db.js';
+import { pickFresh, seen } from '../seen.js';
 import { BaseGame, fastTimings, shuffle } from './common.js';
 import { KIDS_7_10, KIDS_11_16 } from './fatal_data.js';
 
@@ -42,12 +43,9 @@ async function kidsLists() {
   return [of(1, KIDS_7_10), of(2, KIDS_11_16)];
 }
 
-// Questions pour enfants pas encore posées ce soir (tout a servi : on repart de zéro)
+// Questions pour enfants : jamais posées d'abord, puis les plus anciennes
 function kids(room, list) {
-  const used = (room.used.fatal_kids ??= new Set());
-  let free = list.filter((q) => !used.has(q.question));
-  if (free.length < 25) { for (const q of list) used.delete(q.question); free = [...list]; }
-  return shuffle([...free]);
+  return pickFresh(list, list.length, (room.used.fatal_kids ??= seen('fatal_kids')), (q) => q.question);
 }
 
 export function roundName(left) {
@@ -64,12 +62,8 @@ export class FatalGame extends BaseGame {
     const mode = FAT.questions.includes(opts?.questions) ? opts.questions : FAT.questions[0];
     const sec = opts?.chrono === FAT.chronos[1] ? 30 : 60;
     if (mode === FAT.questions[1]) return new FatalGame(room, { 0: kids(room, (await kidsLists()).flat()) }, sec, hooks);
-    const rows = await db.quizQuestions(1000, [...(room.usedQuiz ?? [])]);
-    let list = (rows ?? []).filter(spoken);
-    if (list.length < 100) { // presque tout a servi ce soir : on repart de zéro
-      const all = (await db.quizQuestions(1000, []) ?? []).filter(spoken);
-      if (all.length > list.length) list = all;
-    }
+    const all = (await db.quizQuestions(5000, []) ?? []).filter(spoken);
+    let list = pickFresh(all, all.length, room.usedQuiz);
     if (!list.length) list = shuffle([...SPARE]);
     const byAge = mode === FAT.questions[2];
     const [k7, k11] = byAge ? await kidsLists() : [];
@@ -208,10 +202,10 @@ export class FatalGame extends BaseGame {
     this.qi++;
   }
 
-  // Posée pour de vrai : pas deux fois dans la soirée
+  // Posée pour de vrai : elle ne reviendra qu'après toutes les autres
   markUsed() {
     if (this.cur.id != null) this.room.usedQuiz?.add(this.cur.id);
-    else if (this.cur.level) (this.room.used.fatal_kids ??= new Set()).add(this.cur.question);
+    else if (this.cur.level) (this.room.used.fatal_kids ??= seen('fatal_kids')).add(this.cur.question);
   }
 
   // Arrête le chrono en décomptant le temps passé

@@ -2,6 +2,7 @@
 // joueur (vote anonyme). Ceux qui votent comme la majorité marquent. On peut parier « Ce sera moi ! ».
 // Les votes tombent un par un sur la TV (count), puis le résultat (reveal), et les titres à la fin (titres).
 import { db } from '../db.js';
+import { pickFresh, seen } from '../seen.js';
 import { BaseGame, cleanText, fastTimings, fold, loadContent, shuffle } from './common.js';
 import { LE_PLUS, NOEL } from './quidenous_data.js';
 
@@ -56,12 +57,10 @@ async function tails() {
   return { plus: of('plus', LE_PLUS), noel: of('noel', NOEL) };
 }
 
-// n questions de la liste, sans répéter celles de la soirée
+// n questions de la liste, jamais posées d'abord
 function pickLocal(room, list, n) {
-  const used = (room.used.qdn_local ??= new Set());
-  let free = list.filter((x) => !used.has(x));
-  if (free.length < n) { for (const x of list) used.delete(x); free = [...list]; }
-  const out = shuffle([...free]).slice(0, n);
+  const used = (room.used.qdn_local ??= seen('qdn_local'));
+  const out = shuffle(pickFresh(list, n, used, (x) => x));
   for (const x of out) used.add(x);
   return out.map(question);
 }

@@ -1,5 +1,6 @@
 // Outils partagés par les jeux.
 import crypto from 'node:crypto';
+import { pickFresh, seen } from '../seen.js';
 
 export function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -163,16 +164,11 @@ export class BaseGame {
 // Charge du contenu en base pour une partie, sans répéter ce qui a servi ce soir
 export async function loadContent(db, room, table, cols, n, emptyMsg) {
   if (!db.enabled()) throw new Error('Le contenu des jeux est dans la base, et elle n’est pas configurée');
-  room.used[table] ??= new Set();
-  let rows = await db.randomContent(table, cols, n, [...room.used[table]]);
-  if (rows === null) throw new Error('Base de données injoignable, réessaie');
-  if (rows.length < n) {
-    // Tout a déjà servi : on repart de zéro pour ce jeu
-    room.used[table].clear();
-    rows = await db.randomContent(table, cols, n, []);
-    if (rows === null) throw new Error('Base de données injoignable, réessaie');
-  }
-  if (rows.length === 0) throw new Error(emptyMsg);
-  for (const r of rows) room.used[table].add(r.id);
+  const used = (room.used[table] ??= seen(table));
+  const all = await db.randomContent(table, cols, 5000, []);
+  if (all === null) throw new Error('Base de données injoignable, réessaie');
+  if (all.length === 0) throw new Error(emptyMsg);
+  const rows = shuffle(pickFresh(all, n, used));
+  for (const r of rows) used.add(r.id);
   return rows;
 }

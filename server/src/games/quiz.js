@@ -2,6 +2,7 @@
 // La bonne réponse n'est JAMAIS envoyée aux clients avant la révélation.
 import crypto from 'node:crypto';
 import { db, QUIZ_THEMES } from '../db.js';
+import { pickFresh } from '../seen.js';
 
 export const QUIZ = {
   themes: ['Culture générale', ...QUIZ_THEMES],
@@ -32,20 +33,16 @@ function shuffle(a) {
 export class QuizGame {
   static id = 'quiz';
 
-  // Charge les questions avant de lancer (évite celles déjà posées ce soir)
+  // Charge les questions avant de lancer (évite celles déjà posées)
   static async create(room, opts, hooks) {
     const count = QUIZ.counts.includes(opts?.count) ? opts.count : QUIZ.defaultCount;
     if (!db.enabled()) throw new Error('Les questions sont dans la base, et elle n’est pas configurée');
     const theme = QUIZ_THEMES.includes(opts?.theme) ? opts.theme : null;
-    let rows = await db.quizQuestions(count, [...room.usedQuiz], theme);
-    // Thème presque épuisé dans la soirée : on complète avec des questions déjà vues
-    if (theme && rows && rows.length < count) {
-      const more = (await db.quizQuestions(count - rows.length, rows.map((r) => r.id), theme)) ?? [];
-      rows = [...rows, ...more];
-      if (!rows.length) throw new Error(`Pas de questions « ${theme} » : le fichier SQL n’a pas été lancé`);
-    }
-    if (rows === null) throw new Error('Base de données injoignable, réessaie');
-    if (rows.length === 0) throw new Error('Plus de questions disponibles ce soir !');
+    // Jamais posées d'abord, puis les plus anciennes
+    const all = await db.quizQuestions(5000, [], theme);
+    if (all === null) throw new Error('Base de données injoignable, réessaie');
+    if (!all.length) throw new Error(theme ? `Pas de questions « ${theme} » : le fichier SQL n’a pas été lancé` : 'Aucune question dans la base');
+    const rows = shuffle(pickFresh(all, count, room.usedQuiz));
     for (const r of rows) room.usedQuiz.add(r.id);
     return new QuizGame(room, rows, hooks);
   }

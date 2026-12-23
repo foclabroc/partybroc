@@ -5,6 +5,7 @@ import { config } from './config.js';
 import { db } from './db.js';
 import { GAMES, gameById } from './games/index.js';
 import { settings } from './settings.js';
+import { seen } from './seen.js';
 
 // Consonnes seulement : pas de mot gênant possible, pas de 0/O ou 1/I
 const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -126,7 +127,7 @@ export class Room {
     this.gameId = null;
     this.gameStartedAt = 0;
     this.starting = false;
-    this.usedQuiz = new Set();      // questions déjà posées ce soir
+    this.usedQuiz = seen('quiz');   // questions déjà posées (tous les salons, tous les jours)
     this.teams = { on: false, count: 2, names: [...TEAM_NAMES] };
     this.lastTeams = null;          // points de chaque équipe à la dernière partie
     this.soiree = null;             // soirée enchaînée en cours

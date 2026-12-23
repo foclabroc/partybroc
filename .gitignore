@@ -23,3 +23,7 @@ tmdb.key
 # Page /admin : empreinte du mot de passe et réglages
 admin.json
 admin.json.tmp
+
+# Questions déjà posées, gardées d'un jour à l'autre
+vus.json
+vus.json.tmp

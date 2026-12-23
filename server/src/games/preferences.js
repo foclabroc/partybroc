@@ -4,6 +4,7 @@
 // ne votent pas (ils gagnent des points quand les autres se trompent).
 // Les réponses restent dans la mémoire du jeu seulement, jamais en base.
 import { fastTimings, shuffle } from './common.js';
+import { pickFresh, seen } from '../seen.js';
 import { RoundGame } from './round.js';
 
 export const PRF = fastTimings({
@@ -63,7 +64,9 @@ export class PreferencesGame extends RoundGame {
     const nq = PRF.questions.includes(opts?.questions) ? opts.questions : PRF.defaultQuestions;
     this.wanted = PRF.rounds.includes(opts?.rounds) ? opts.rounds : PRF.defaultRounds;
     // Les mêmes questions pour tout le monde (on compare les réponses entre joueurs)
-    this.qs = shuffle([...QUESTIONS]).slice(0, nq);
+    const used = seen('preferences');
+    this.qs = shuffle(pickFresh(QUESTIONS, nq, used));
+    for (const q of this.qs) used.add(q.id);
     this.filled = new Map();    // pid -> [réponse ou null, …]
     for (const p of this.active()) this.filled.set(p.pid, this.qs.map(() => null));
     this.entries = [];
