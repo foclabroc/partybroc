@@ -55,7 +55,9 @@ export const GAMES = [
     } },
   { id: 'quiz',      title: 'Quiz culture G',   emoji: '🧠', min: 1, cat: 'fun', ready: true, impl: QuizGame,
     pitch: 'Le plus rapide à trouver la bonne réponse marque.',
-    options: { count: { label: 'Questions', values: QUIZ.counts, def: QUIZ.defaultCount } } },
+    options: {
+      theme: { label: 'Thème', values: QUIZ.themes, def: QUIZ.themes[0] },
+      count: { label: 'Questions', values: QUIZ.counts, def: QUIZ.defaultCount } } },
   { id: 'quidenous', title: 'Selon vous, qui… ?', emoji: '👀', min: 3, cat: 'fun', ready: true, impl: QuiDeNousGame,
     pitch: 'Le plus drôle, le plus radin… ? Votes anonymes !',
     options: {

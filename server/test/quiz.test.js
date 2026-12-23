@@ -89,6 +89,23 @@ try {
   await tv.room((r) => r.game?.phase === 'podium');
   step('2e partie sans question déjà posée, arrêt anticipé par l’hôte');
 
+  // Thème Malcolm : que ses questions ; sans thème : jamais (Duel fatal et Jeu de l'oie compris)
+  {
+    const { db } = await import('../src/db.js');
+    const { QuizGame } = await import('../src/games/quiz.js');
+    const room = { usedQuiz: new Set(), players: new Map() };
+    const seen = new Set();
+    for (let i = 0; i < 4; i++) {
+      const g = await QuizGame.create(room, { theme: 'Malcolm', count: 20 }, {});
+      assert.equal(g.questions.length, 20);
+      assert.equal(new Set(g.questions.map((x) => x.text)).size, 20);
+      for (const x of g.questions) { assert.equal(x.category, 'Malcolm'); seen.add(x.text); }
+    }
+    assert.equal(seen.size, (await db.quizQuestions(1000, [], 'Malcolm')).length, 'tout sort avant de se répéter');
+    assert.ok((await db.quizQuestions(5000, [])).every((r) => r.category !== 'Malcolm'));
+    step('Thème « Malcolm » : seulement ses questions, et jamais sans l’avoir choisi');
+  }
+
   // Un joueur qui part pendant une question ne bloque pas la partie
   tv.flush();
   a.send({ t: 'game_msg', m: { t: 'game_skip' } });

@@ -202,15 +202,16 @@ async function memberOf(code, id) {
 const SQL_FILES = [['01_schema', 'pb_games'], ['02_quiz', 'pb_quiz_questions'], ['03_quidenous', 'pb_qdn_prompts'], ['04_droles', 'pb_drl_prompts'], ['05_dessin', 'pb_dessin_words'],
   ['06_salons', 'pb_rooms'], ['07_justeprix', 'pb_jp_items'], ['08_quiadit', 'pb_qad_prompts'], ['09_vraifaux', 'pb_vf_statements'], ['10_stats', 'pb_room_stats'],
   ['11_quiadit_plus', 'pb_qad_prompts', 61], ['12_rebus', 'pb_rebus'], ['13_quiz_plus', 'pb_quiz_questions', 200], ['14_expressions', 'pb_expressions'], ['15_jours', 'pb_room_days'],
-  ['16_loto_expressions', 'pb_loto_nicks'], ['17_mimes', 'pb_mime_words'], ['18_admin', 'pb_selon_prompts']];
+  ['16_loto_expressions', 'pb_loto_nicks'], ['17_mimes', 'pb_mime_words'], ['18_admin', 'pb_selon_prompts'],
+  ['19_malcolm', 'pb_quiz_questions', 1, "category = 'Malcolm'"]];
 
 async function sqlFiles() {
   const r = await db.run("select table_name from information_schema.tables where table_schema = 'pb'");
   const have = new Set(r.rows.map((x) => x.table_name));
   const out = [];
-  for (const [file, t, min] of SQL_FILES) {
+  for (const [file, t, min, where] of SQL_FILES) {
     let ok = have.has(t);
-    if (ok && min) ok = (await db.run(`select count(*)::int as n from pb.${t}`)).rows[0].n >= min;
+    if (ok && min) ok = (await db.run(`select count(*)::int as n from pb.${t}${where ? ` where ${where}` : ''}`)).rows[0].n >= min;
     out.push({ file: `${file}.sql`, ok });
   }
   return out;

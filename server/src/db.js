@@ -19,6 +19,9 @@ async function q(sql, params) {
   }
 }
 
+// Catégories du Quiz qui ne sortent que si l'hôte les choisit (réglage « Thème »)
+export const QUIZ_THEMES = ['Malcolm'];
+
 export const db = {
   enabled: () => pool !== null,
 
@@ -67,10 +70,11 @@ export const db = {
 
   // Questions du quiz au hasard, sans celles déjà posées ce soir.
   // Renvoie null si la base ne répond pas.
-  async quizQuestions(n, excludeIds) {
+  // theme : une seule catégorie ; sinon toutes, sauf les catégories à thème (QUIZ_THEMES)
+  async quizQuestions(n, excludeIds, theme = null) {
     const r = await q(`select id, category, difficulty, question, good, bad from pb.pb_quiz_questions
-                       where active and not (id = any($2::int[]))
-                       order by random() limit $1`, [n, excludeIds]);
+                       where active and not (id = any($2::int[])) and case when $3::text is null then category <> all($4::text[]) else category = $3 end
+                       order by random() limit $1`, [n, excludeIds, theme, QUIZ_THEMES]);
     return r ? r.rows : null;
   },
 

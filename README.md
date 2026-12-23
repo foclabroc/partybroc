@@ -115,7 +115,7 @@ PartyBroc s'installe sur un PC Windows qui reste allumé : base PostgreSQL, serv
 |---|---|
 | 1. Prérequis | PostgreSQL 17, Node.js 20 ou plus, NSSM, Caddy, Git |
 | 2. Dépôt | `git clone https://github.com/foclabroc/partybroc.git C:\partybroc` |
-| 3. Base | créer la base `party` et le rôle `partybroc` (`sql/00_creer_base.sql`), puis lancer les fichiers `sql/01_` à `18_` |
+| 3. Base | créer la base `party` et le rôle `partybroc` (`sql/00_creer_base.sql`), puis lancer les fichiers `sql/01_` à `19_` |
 | 4. Service | `npm ci --omit=dev` dans `server/`, puis service NSSM `partybroc` (port 4100, `PB_WEB_DIR`, `PB_DB_URL`) |
 | 5. Site | double-clic sur **`Mettre a jour.cmd`** : télécharge le site compilé, met à jour le code, redémarre le service |
 | 6. HTTPS | un bloc `reverse_proxy 127.0.0.1:4100` dans le Caddyfile |

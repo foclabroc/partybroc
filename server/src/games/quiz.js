@@ -1,9 +1,10 @@
 // Quiz culture G : une question, 4 réponses, le plus rapide marque le plus.
 // La bonne réponse n'est JAMAIS envoyée aux clients avant la révélation.
 import crypto from 'node:crypto';
-import { db } from '../db.js';
+import { db, QUIZ_THEMES } from '../db.js';
 
 export const QUIZ = {
+  themes: ['Culture générale', ...QUIZ_THEMES],
   counts: [5, 10, 15, 20],
   defaultCount: 10,
   introMs: 4000,
@@ -35,7 +36,14 @@ export class QuizGame {
   static async create(room, opts, hooks) {
     const count = QUIZ.counts.includes(opts?.count) ? opts.count : QUIZ.defaultCount;
     if (!db.enabled()) throw new Error('Les questions sont dans la base, et elle n’est pas configurée');
-    const rows = await db.quizQuestions(count, [...room.usedQuiz]);
+    const theme = QUIZ_THEMES.includes(opts?.theme) ? opts.theme : null;
+    let rows = await db.quizQuestions(count, [...room.usedQuiz], theme);
+    // Thème presque épuisé dans la soirée : on complète avec des questions déjà vues
+    if (theme && rows && rows.length < count) {
+      const more = (await db.quizQuestions(count - rows.length, rows.map((r) => r.id), theme)) ?? [];
+      rows = [...rows, ...more];
+      if (!rows.length) throw new Error(`Pas de questions « ${theme} » : le fichier SQL n’a pas été lancé`);
+    }
     if (rows === null) throw new Error('Base de données injoignable, réessaie');
     if (rows.length === 0) throw new Error('Plus de questions disponibles ce soir !');
     for (const r of rows) room.usedQuiz.add(r.id);

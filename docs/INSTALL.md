@@ -45,6 +45,7 @@ psql -h localhost -U partybroc -d party -f 15_jours.sql
 psql -h localhost -U partybroc -d party -f 16_loto_expressions.sql
 psql -h localhost -U partybroc -d party -f 17_mimes.sql
 psql -h localhost -U partybroc -d party -f 18_admin.sql
+psql -h localhost -U partybroc -d party -f 19_malcolm.sql
 Remove-Item Env:PGPASSWORD
 ```
 

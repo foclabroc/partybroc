@@ -206,7 +206,7 @@ try {
   });
 
   await step('réglages par défaut des jeux, playlists refusées', async () => {
-    const quizOf = async () => (await api('games')).games.find((g) => g.id === 'quiz').options[0];
+    const quizOf = async () => (await api('games')).games.find((g) => g.id === 'quiz').options.find((x) => x.key === 'count');
     const o = await quizOf();
     await no('game_default', { id: 'quiz', key: o.key, value: 7 }, /incorrecte/);
     await no('game_default', { id: 'quiz', key: '__proto__', value: 7 }, /inconnu/);
