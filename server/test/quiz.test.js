@@ -95,7 +95,7 @@ try {
     const { QuizGame } = await import('../src/games/quiz.js');
     const room = { usedQuiz: new Set(), players: new Map() };
     const seen = new Set();
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       const g = await QuizGame.create(room, { theme: 'Malcolm', count: 20 }, {});
       assert.equal(g.questions.length, 20);
       assert.equal(new Set(g.questions.map((x) => x.text)).size, 20);
