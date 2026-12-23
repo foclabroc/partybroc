@@ -203,7 +203,8 @@ const SQL_FILES = [['01_schema', 'pb_games'], ['02_quiz', 'pb_quiz_questions'], 
   ['06_salons', 'pb_rooms'], ['07_justeprix', 'pb_jp_items'], ['08_quiadit', 'pb_qad_prompts'], ['09_vraifaux', 'pb_vf_statements'], ['10_stats', 'pb_room_stats'],
   ['11_quiadit_plus', 'pb_qad_prompts', 61], ['12_rebus', 'pb_rebus'], ['13_quiz_plus', 'pb_quiz_questions', 200], ['14_expressions', 'pb_expressions'], ['15_jours', 'pb_room_days'],
   ['16_loto_expressions', 'pb_loto_nicks'], ['17_mimes', 'pb_mime_words'], ['18_admin', 'pb_selon_prompts'],
-  ['19_malcolm', 'pb_quiz_questions', 1, "category = 'Malcolm'"]];
+  ['19_malcolm', 'pb_quiz_questions', 1, "category = 'Malcolm'"],
+  ['20_themes', 'pb_quiz_questions', 300, "category in ('Années 90-2000', 'Disney / Pixar')"]];
 
 async function sqlFiles() {
   const r = await db.run("select table_name from information_schema.tables where table_schema = 'pb'");

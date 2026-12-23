@@ -89,21 +89,25 @@ try {
   await tv.room((r) => r.game?.phase === 'podium');
   step('2e partie sans question déjà posée, arrêt anticipé par l’hôte');
 
-  // Thème Malcolm : que ses questions ; sans thème : jamais (Duel fatal et Jeu de l'oie compris)
+  // Thèmes : que leurs questions ; sans thème : jamais (Duel fatal et Jeu de l'oie compris)
   {
     const { db } = await import('../src/db.js');
     const { QuizGame } = await import('../src/games/quiz.js');
+    const { QUIZ_THEMES } = await import('../src/db.js');
+    for (const theme of QUIZ_THEMES) {
     const room = { usedQuiz: new Set(), players: new Map() };
     const seen = new Set();
     for (let i = 0; i < 8; i++) {
-      const g = await QuizGame.create(room, { theme: 'Malcolm', count: 20 }, {});
+      const g = await QuizGame.create(room, { theme, count: 20 }, {});
       assert.equal(g.questions.length, 20);
       assert.equal(new Set(g.questions.map((x) => x.text)).size, 20);
-      for (const x of g.questions) { assert.equal(x.category, 'Malcolm'); seen.add(x.text); }
+      for (const x of g.questions) { assert.equal(x.category, theme); seen.add(x.text); }
     }
-    assert.equal(seen.size, (await db.quizQuestions(1000, [], 'Malcolm')).length, 'tout sort avant de se répéter');
-    assert.ok((await db.quizQuestions(5000, [])).every((r) => r.category !== 'Malcolm'));
-    step('Thème « Malcolm » : seulement ses questions, et jamais sans l’avoir choisi');
+    assert.equal(seen.size, (await db.quizQuestions(1000, [], theme)).length, 'tout sort avant de se répéter');
+    assert.equal(seen.size, 150, theme);
+    }
+    assert.ok((await db.quizQuestions(5000, [])).every((r) => !QUIZ_THEMES.includes(r.category)));
+    step('Thèmes : 150 questions chacun, seulement les leurs, et jamais sans les avoir choisis');
   }
 
   // Un joueur qui part pendant une question ne bloque pas la partie

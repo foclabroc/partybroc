@@ -1,0 +1,303 @@
+# Une question par ligne : difficulté | question | bonne réponse | 3 mauvaises. Fabrique sql/20_themes.sql (tools/themes_sql.py)
+== Années 90-2000
+1|Quel petit jouet en forme d’œuf fallait-il nourrir dans les années 90 ?|Le Tamagotchi|Le Furby|Le Pog|Le Yo-yo
+1|Comment s’appelaient les rondelles en carton qu’on empilait à la récré ?|Les pogs|Les jojos|Les billes|Les osselets
+1|Quel jeu a rendu célèbres les vieux téléphones Nokia ?|Snake|Tetris|Pac-Man|Candy Crush
+1|Quel pays la France a-t-elle battu en finale de la Coupe du monde 1998 ?|Le Brésil|L’Italie|L’Allemagne|L’Argentine
+1|Quel était le score de la finale de la Coupe du monde 1998 ?|3 à 0|1 à 0|2 à 1|4 à 2
+1|Quelle était la mascotte de la Coupe du monde 1998 ?|Footix|Coquelix|Ettie|Super Victor
+1|Quelle monnaie a remplacé le franc en 2002 ?|L’euro|L’écu|Le mark|La livre
+1|Dans quel film de 1997 Leonardo DiCaprio joue-t-il Jack ?|Titanic|Matrix|Gladiator|Armageddon
+1|Qui chante « My Heart Will Go On » ?|Céline Dion|Lara Fabian|Mariah Carey|Whitney Houston
+1|Dans « Friends », comment s’appelle le café préféré de la bande ?|Central Perk|Le Peach Pit|Le Max|Monk’s Café
+1|Quel groupe chantait « Wannabe » en 1996 ?|Spice Girls|All Saints|Destiny’s Child|L5
+1|Sur quel tube de Los del Río toute la planète a-t-elle dansé en 1996 ?|La Macarena|La Lambada|Le Twist|La Tektonik
+1|Quel groupe chantait « Barbie Girl » ?|Aqua|Ace of Base|Eiffel 65|Vengaboys
+1|Qui présentait une célèbre émission pour enfants sur TF1 jusqu’en 1997 ?|Dorothée|Chantal Goya|Karen Cheryl|Lorie
+1|Comment s’appelle le vieil homme aux énigmes de « Fort Boyard » ?|Le Père Fouras|Le Père Castor|Le Père Mathieu|Le Père Magloire
+1|Dans « Fort Boyard », que cherchent les candidats pour ouvrir la salle du trésor ?|Des clés|Des boussoles|Des couronnes|Des perles
+1|Quelle émission de sciences présentaient Fred, Jamy et Sabine ?|C’est pas sorcier|E=M6|Ushuaïa|Thalassa
+1|Dans « Pokémon », quel est le compagnon de Sacha ?|Pikachu|Salamèche|Miaouss|Évoli
+1|Avec quoi les dresseurs attrapent-ils les Pokémon ?|Des Poké Balls|Des filets|Des lassos|Des pièges
+1|Quelle console de Sony est arrivée en Europe en 1995 ?|La PlayStation|La Saturn|La Dreamcast|La Xbox
+1|Que fallait-il faire avec une cassette vidéo avant de la rendre au vidéoclub ?|La rembobiner|La laver|La recharger|La formater
+1|Avec quel objet rembobinait-on souvent une cassette audio à la main ?|Un stylo|Une clé|Une fourchette|Un tournevis
+1|Quel appareil permettait d’écouter ses CD en marchant ?|Le Discman|Le magnétoscope|Le Minitel|Le pager
+1|Quel bruit secouait la fenêtre de ton ami sur MSN Messenger ?|Le wizz|Le buzz|Le ding|Le poke
+1|Quelle première grande émission de téléréalité a débarqué en France en 2001 ?|Loft Story|Secret Story|Koh-Lanta|Les Anges
+1|Quelle école de chanteurs était installée dans un château sur TF1 ?|Star Academy|Popstars|Nouvelle Star|The Voice
+1|Dans quel film avec Jean Reno un chevalier du Moyen Âge arrive-t-il à notre époque ?|Les Visiteurs|Le Dîner de cons|Taxi|Le Pari
+1|Dans « Taxi », dans quelle ville roule Daniel ?|Marseille|Paris|Lyon|Nice
+1|Quel film de 2008 raconte la mutation d’un postier dans le Nord ?|Bienvenue chez les Ch’tis|Rien à déclarer|Camping|Les Bronzés 3
+1|Quel petit sorcier est arrivé au cinéma en 2001 ?|Harry Potter|Merlin|Percy Jackson|Eragon
+1|Dans « Jurassic Park », quels animaux reviennent à la vie ?|Les dinosaures|Les mammouths|Les dragons|Les dodos
+1|Quelle souris allemande décorait les classeurs et les trousses dans les années 2000 ?|Diddl|Minnie|Stuart Little|Jerry
+1|Quelles toupies de combat faisaient fureur à la récré au début des années 2000 ?|Les Beyblade|Les Bakugan|Les Yu-Gi-Oh!|Les Hot Wheels
+1|Quelle créature en peluche électronique parlait et clignait des yeux ?|Le Furby|Le Bisounours|Le Diddl|Le Popples
+1|Quel couple de la télé formaient Jean Dujardin et Alexandra Lamy ?|Un gars, une fille|Scènes de ménages|Caméra Café|Vous les femmes
+1|Dans quelle ville se passe « Plus belle la vie » ?|Marseille|Montpellier|Bordeaux|Toulon
+1|Quelle héroïne de jeu vidéo explore des tombeaux dans « Tomb Raider » ?|Lara Croft|Samus|Zelda|Chun-Li
+1|Quel phénomène a plongé le nord de la France dans le noir le 11 août 1999 ?|Une éclipse de Soleil|Une panne géante|Une comète|Un orage
+1|Quelle console de Nintendo se jouait avec une manette sans fil qu’on agitait ?|La Wii|La GameCube|La Nintendo 64|La DS
+1|Quelle marque a lancé l’iPhone en 2007 ?|Apple|Nokia|Samsung|BlackBerry
+1|Quel site de vidéos a été créé en 2005 ?|YouTube|Netflix|TikTok|Twitch
+2|Qui a marqué deux buts en finale de la Coupe du monde 1998 ?|Zinédine Zidane|Thierry Henry|Emmanuel Petit|Lilian Thuram
+2|Qui a marqué le troisième but de la finale de 1998 ?|Emmanuel Petit|Youri Djorkaeff|Didier Deschamps|Christophe Dugarry
+2|Sur quelle partie du corps de Fabien Barthez Laurent Blanc posait-il un baiser ?|Le crâne|La main|Le nez|La joue
+2|Qui a marqué le but en or de la finale de l’Euro 2000 ?|David Trezeguet|Sylvain Wiltord|Zinédine Zidane|Patrick Vieira
+2|Quel joueur italien a reçu le coup de tête de Zidane en 2006 ?|Marco Materazzi|Fabio Cannavaro|Gianluigi Buffon|Andrea Pirlo
+2|Quelle chanson de Gloria Gaynor est devenue l’hymne des Bleus en 1998 ?|I Will Survive|We Are the Champions|Freed from Desire|Go West
+2|Quel stade a été inauguré à Saint-Denis en 1998 ?|Le Stade de France|Le Parc des Princes|Le Vélodrome|Le stade Charléty
+2|Combien de francs fallait-il pour faire un euro ?|6,55957|5,95567|7,65957|10,55957
+2|Qui figurait sur le dernier billet de 50 francs ?|Saint-Exupéry|Gustave Eiffel|Paul Cézanne|Voltaire
+2|Qui figurait sur le dernier billet de 200 francs ?|Gustave Eiffel|Saint-Exupéry|Molière|Victor Hugo
+2|De quelle panne informatique avait-on peur au passage à l’an 2000 ?|Le bug de l’an 2000|Le virus du millénaire|Le grand reset|Le crash du Web
+2|Quel tunnel a été inauguré en 1994 ?|Le tunnel sous la Manche|Le tunnel du Mont-Blanc|Le tunnel du Fréjus|Le Gothard
+2|Quel parc d’attractions a ouvert près de Paris en 1992 ?|Euro Disney|Le Parc Astérix|Le Futuroscope|Walibi
+2|Quel animal, nommé Dolly, a été cloné en 1996 ?|Une brebis|Une vache|Une souris|Une chèvre
+2|Qui est devenu président de l’Afrique du Sud en 1994 ?|Nelson Mandela|Desmond Tutu|Thabo Mbeki|Kofi Annan
+2|Quel avion supersonique a cessé de voler en 2003 ?|Le Concorde|Le Mirage|Le Boeing 747|La Caravelle
+2|Quelle petite voiture ronde Renault a-t-il lancée en 1993 ?|La Twingo|La Clio|La Modus|La Kangoo
+2|Quelle est la voiture de Daniel dans le premier film « Taxi » ?|Une Peugeot 406|Une Renault 21|Une Citroën Xantia|Une BMW M3
+2|Quel est le hobby de François Pignon dans « Le Dîner de cons » ?|Les maquettes en allumettes|Les timbres|Les trains miniatures|La pêche à la mouche
+2|Dans « Astérix et Obélix : Mission Cléopâtre », qui joue Numérobis ?|Jamel Debbouze|Gérard Darmon|Édouard Baer|Alain Chabat
+2|Qui a réalisé « Astérix et Obélix : Mission Cléopâtre » ?|Alain Chabat|Claude Zidi|Gérard Jugnot|Luc Besson
+2|Dans « Les Visiteurs », comment s’appelle l’écuyer joué par Christian Clavier ?|Jacquouille|Godefroy|Gontran|Perceval
+2|Quelle actrice joue Amélie Poulain ?|Audrey Tautou|Marion Cotillard|Mathilde Seigner|Isabelle Nanty
+2|Quel objet voyage à travers le monde dans « Le Fabuleux Destin d’Amélie Poulain » ?|Un nain de jardin|Une valise|Un ours en peluche|Un vélo
+2|Dans quelle ville du Nord se déroule « Bienvenue chez les Ch’tis » ?|Bergues|Cassel|Douai|Valenciennes
+2|Dans « Matrix », quelle pilule Néo choisit-il ?|La rouge|La bleue|La verte|La blanche
+2|Quel film sorti en 2009 se passe sur la planète Pandora ?|Avatar|Star Trek|Dune|Wall-E
+2|Qui a réalisé « Titanic » ?|James Cameron|Steven Spielberg|Ridley Scott|Peter Jackson
+2|Quel acteur joue le héros du « Prince de Bel-Air » ?|Will Smith|Eddie Murphy|Jamie Foxx|Martin Lawrence
+2|Quels agents enquêtent dans « X-Files » ?|Mulder et Scully|Starsky et Hutch|Cagney et Lacey|Castle et Beckett
+2|Dans la série du même nom, que chasse Buffy ?|Les vampires|Les fantômes|Les sorcières|Les zombies
+2|Quel code postal donne son nom à une série sur des lycéens riches ?|90210|75016|10001|33139
+2|Dans « Alerte à Malibu », quel métier font les héros ?|Sauveteurs en mer|Pompiers|Policiers|Garde-côtes
+2|Dans « Prison Break », où Michael cache-t-il les plans de la prison ?|Dans son tatouage|Dans un livre|Dans sa chaussure|Dans une montre
+2|Dans quelle rue habitent les héroïnes de « Desperate Housewives » ?|Wisteria Lane|Privet Drive|Elm Street|Melrose Place
+2|Quel accident lance l’histoire de la série « Lost » ?|Un crash d’avion|Un naufrage|Un tremblement de terre|Un accident de train
+2|Quel acteur jouait le docteur Ross dans « Urgences » ?|George Clooney|Patrick Dempsey|Hugh Laurie|Noah Wyle
+2|Qui a créé la série « Kaamelott » et y joue Arthur ?|Alexandre Astier|Lionnel Astier|Franck Pitiot|Alain Chabat
+2|Quelle machine sert de décor à la série « Caméra Café » ?|La machine à café|La photocopieuse|L’ascenseur|La machine à laver
+2|Dans quelle sitcom suivait-on Nicolas, Cricri d’amour et leur bande ?|Hélène et les Garçons|Premiers Baisers|Le Miel et les Abeilles|Les Filles d’à côté
+2|Qui présentait « Qui veut gagner des millions ? » sur TF1 ?|Jean-Pierre Foucault|Nagui|Vincent Lagaf’|Julien Lepers
+2|Qui présentait « Le Maillon faible » ?|Laurence Boccolini|Évelyne Thomas|Sophie Davant|Alexia Laroche-Joubert
+2|Comment s’appelait l’extraterrestre du « Bigdil » ?|Bill|Alf|Bob|Zorg
+2|Quel animateur présentait « Motus » ?|Thierry Beccaro|Patrice Laffont|Pascal Brunner|Laurent Romejko
+2|Quel jeu télé créé par Alain Chabat se jouait en équipes Ketchup et Mayo ?|Burger Quiz|Pyramide|Le Juste Prix|Tournez manège
+2|Quel jeu d’aventure est arrivé sur TF1 en 2001 ?|Koh-Lanta|Pékin Express|Fort Boyard|La Carte aux trésors
+2|Qui a gagné la première saison de « Star Academy » ?|Jenifer|Nolwenn Leroy|Élodie Frégé|Grégory Lemarchal
+2|Quel groupe de filles est né dans la première saison de « Popstars » ?|L5|Les Spice Girls|Honeyz|Whatfor
+2|Sur quelle chaîne passaient « Les Guignols de l’info » ?|Canal+|TF1|M6|France 3
+2|Quelles marionnettes animaient les programmes jeunesse de France 3 ?|Les Minikeums|Les Muppets|Les Guignols|Les Fraggles
+2|Quel boys band français chantait « Partir un jour » ?|2Be3|Alliage|G-Squad|Poetic Lover
+2|Qui chantait « Moi… Lolita » en 2000 ?|Alizée|Lorie|Priscilla|Jenifer
+2|Quel groupe chantait « La Tribu de Dana » ?|Manau|IAM|Matmatah|Tri Yann
+2|Quel groupe marseillais chantait « Je danse le Mia » ?|IAM|NTM|Fonky Family|Massilia Sound System
+2|Dans quelle comédie musicale entend-on la chanson « Belle » ?|Notre-Dame de Paris|Starmania|Les Dix Commandements|Roméo et Juliette
+2|Qui chante « Ces soirées-là » en 2000 ?|Yannick|K-Maro|Doc Gynéco|Bob Sinclar
+2|Quelle chanteuse a cartonné avec « …Baby One More Time » ?|Britney Spears|Christina Aguilera|Jennifer Lopez|Kylie Minogue
+2|Quel groupe chantait « Blue (Da Ba Dee) » ?|Eiffel 65|Aqua|O-Zone|Daft Punk
+2|Que portent les deux membres de Daft Punk sur la tête ?|Des casques de robot|Des masques de loup|Des perruques|Des chapeaux
+2|Quel groupe chantait « Dragostea Din Tei » en 2004 ?|O-Zone|Las Ketchup|Eiffel 65|Crazy Town
+2|Quel trio de sœurs chantait « Aserejé » en 2002 ?|Las Ketchup|Destiny’s Child|Sugababes|Atomic Kitten
+2|Quel animal imaginaire a fait sonner tous les téléphones en 2005 ?|La Crazy Frog|Le Hamster Dance|Le Canard fou|Le Chat Nyan
+2|Quelle danse électro française était à la mode vers 2007 ?|La Tektonik|La Macarena|Le Jerk|La Salsa
+2|Qui chante « Tu m’oublieras » en 1998 ?|Larusso|Ophélie Winter|Lara Fabian|Zazie
+2|Quel genre d’animal est Crash Bandicoot, star de la PlayStation ?|Un marsupial|Un renard|Un raton laveur|Un écureuil
+2|Quel héros de jeu vidéo français n’a ni bras ni jambes ?|Rayman|Sonic|Crash|Spyro
+2|Quel jeu de 2000 permet de gérer la vie de petits personnages dans leur maison ?|Les Sims|SimCity|Adibou|Age of Empires
+2|Quel logiciel éducatif a occupé des milliers d’enfants sur l’ordinateur familial ?|Adibou|Encarta|Winamp|SimCity
+2|Combien de branches a la manette de la Nintendo 64 ?|Trois|Deux|Quatre|Une seule
+2|Quel objet servait d’assistant dans Microsoft Office ?|Un trombone|Une gomme|Une agrafeuse|Une ampoule
+2|Que montrait le fond d’écran par défaut de Windows XP ?|Une colline verte|Une plage|Une forêt|Un coucher de soleil
+2|Quelle plateforme de blogs liée à une radio était très à la mode vers 2005 ?|Skyblog|Myspace|Copains d’avant|Caramail
+2|Quel numéro tapait-on souvent sur le Minitel ?|3615|3630|1515|3960
+2|Quelle était la capacité d’une disquette classique de 3,5 pouces ?|1,44 Mo|144 Mo|14 Ko|700 Mo
+2|Quel baladeur Apple a-t-il lancé en 2001 ?|L’iPod|L’iPad|Le Zune|L’iMac
+2|Quel réseau social Mark Zuckerberg a-t-il créé en 2004 ?|Facebook|Twitter|Myspace|LinkedIn
+2|Quelle encyclopédie en ligne est née en 2001 ?|Wikipédia|Encarta|Universalis|Quid
+2|Quelle marque disait « Pas assez cher, mon fils » dans une pub des années 90 ?|Renault|Peugeot|Citroën|Fiat
+2|Quels personnages moustachus faisaient la pub du 118 218 ?|Deux sportifs en short|Deux policiers|Deux cuisiniers|Deux cow-boys
+2|Quel dessert lacté fait se lever tout le monde dans une célèbre pub ?|Danette|La Laitière|Mont Blanc|Flanby
+2|Quelle planète a perdu son titre en 2006 ?|Pluton|Neptune|Mercure|Uranus
+2|Quel viaduc géant a été inauguré en France en 2004 ?|Le viaduc de Millau|Le viaduc de Garabit|Le pont de Normandie|Le pont de l’île de Ré
+2|Quel sprinteur a étonné le monde aux Jeux de Pékin en 2008 ?|Usain Bolt|Carl Lewis|Asafa Powell|Justin Gatlin
+2|Quelle athlète française a gagné le 200 m et le 400 m aux Jeux de 1996 ?|Marie-José Pérec|Christine Arron|Muriel Hurtis|Eunice Barber
+2|Dans quel sport David Douillet a-t-il été champion olympique ?|Le judo|La boxe|La lutte|L’haltérophilie
+3|Qui était le sélectionneur des Bleus à la Coupe du monde 1998 ?|Aimé Jacquet|Roger Lemerre|Raymond Domenech|Gérard Houllier
+3|Qui figurait sur le dernier billet de 100 francs ?|Paul Cézanne|Eugène Delacroix|Claude Debussy|Blaise Pascal
+3|Qui figurait sur le dernier billet de 500 francs ?|Pierre et Marie Curie|Louis Pasteur|Victor Hugo|Gustave Eiffel
+3|Combien d’Oscars le film « Titanic » a-t-il reçus ?|11|7|9|14
+3|Quelle ville française a accueilli les Jeux d’hiver de 1992 ?|Albertville|Grenoble|Chamonix|Annecy
+3|Combien de médailles d’or Michael Phelps a-t-il gagnées aux Jeux de Pékin en 2008 ?|8|5|6|10
+3|Quel album de Nirvana montre un bébé qui nage ?|Nevermind|In Utero|Bleach|Unplugged
+3|Qui a écrit « Pour que tu m’aimes encore » pour Céline Dion ?|Jean-Jacques Goldman|Luc Plamondon|Pascal Obispo|Michel Berger
+3|Quel est le nom de famille de Monica et Ross dans « Friends » ?|Geller|Green|Bing|Tribbiani
+3|Comment s’appelle la dompteuse des tigres de « Fort Boyard » ?|Félindra|Monique|Mélusine|La Boule
+3|Au début de « Friends », dans quoi travaille Chandler, sans que ses amis le retiennent ?|L’analyse de données|La restauration|Le droit|La paléontologie
+3|En quelle année le premier livre « Harry Potter » est-il sorti au Royaume-Uni ?|1997|1994|1999|2001
+3|Quelle console de Sega est sortie en Europe en 1999 ?|La Dreamcast|La Saturn|La Mega Drive|La Game Gear
+3|Dans quel jeu Nintendo de 1998 Link joue-t-il de l’ocarina ?|Ocarina of Time|A Link to the Past|The Wind Waker|Twilight Princess
+3|Quel pays a cessé d’exister en décembre 1991 ?|L’URSS|La RDA|La Pologne|La Mongolie
+3|Dans quel pays s’est joué l’Euro 2004, gagné par surprise par la Grèce ?|Au Portugal|En Grèce|En Autriche|En Belgique
+1|Quel ogre vert a débarqué au cinéma en 2001 ?|Shrek|Hulk|Le Grinch|Yoda
+1|Comment s’appelle le hérisson bleu des jeux Sega ?|Sonic|Crash|Rayman|Spyro
+1|Quel plat les Tortues Ninja adorent-elles ?|La pizza|Le hamburger|Les sushis|Les frites
+1|Dans quel fruit habite Bob l’éponge ?|Un ananas|Une pastèque|Une noix de coco|Une citrouille
+2|Quel héros de dessin animé lance un « Kamehameha » ?|Son Goku|Seiya|Naruto|Nicky Larson
+2|Quelle héroïne de dessin animé japonais se transforme pour « punir au nom de la Lune » ?|Sailor Moon|Lady Oscar|Cat’s Eye|Sakura
+2|Qui chante « Allumer le feu » en 1998 ?|Johnny Hallyday|Florent Pagny|Patrick Bruel|Pascal Obispo
+2|Quelle rappeuse a cartonné en 2006 avec « La Boulette » ?|Diam’s|Lady Laistee|Princess Aniès|Wallen
+== Disney / Pixar
+1|Comment s’appelle le lionceau héros du « Roi lion » ?|Simba|Mufasa|Scar|Nala
+1|Dans « Le Roi lion », quels sont les deux amis de Simba ?|Timon et Pumbaa|Tic et Tac|Bernard et Bianca|Rox et Rouky
+1|Que veut dire « Hakuna matata » ?|Sans aucun souci|Longue vie au roi|Bienvenue|Bonne chasse
+1|Quel poisson est Nemo ?|Un poisson-clown|Un poisson rouge|Un espadon|Un thon
+1|Quel est le problème de Dory dans « Le Monde de Nemo » ?|Elle oublie tout|Elle a peur de l’eau|Elle ne sait pas nager|Elle est sourde
+1|Dans « Toy Story », quel jouet est un cow-boy ?|Woody|Buzz|Rex|Zig-Zag
+1|Dans « Toy Story », quel jouet est un ranger de l’espace ?|Buzz l’Éclair|Woody|Monsieur Patate|Rex
+1|Dans « La Reine des neiges », comment s’appelle la sœur d’Elsa ?|Anna|Aurore|Ariel|Raiponce
+1|Dans « La Reine des neiges », qui est Olaf ?|Un bonhomme de neige|Un renne|Un troll|Un prince
+1|Quel est le pouvoir d’Elsa ?|Créer de la glace|Voler|Parler aux animaux|Devenir invisible
+1|Combien de nains vivent avec Blanche-Neige ?|Sept|Cinq|Six|Neuf
+1|Quel fruit empoisonné croque Blanche-Neige ?|Une pomme|Une poire|Une cerise|Une prune
+1|À quelle heure le charme de Cendrillon s’arrête-t-il ?|Minuit|Midi|Dix heures|Une heure
+1|Que perd Cendrillon en quittant le bal ?|Une pantoufle de verre|Un collier|Un gant|Sa couronne
+1|En quoi la marraine transforme-t-elle la citrouille de Cendrillon ?|En carrosse|En cheval|En robe|En château
+1|Que se passe-t-il quand Pinocchio ment ?|Son nez s’allonge|Il rougit|Il rétrécit|Il se met à chanter
+1|Quel animal est Dumbo ?|Un éléphant|Un hippopotame|Une souris|Un âne
+1|Avec quoi Dumbo vole-t-il ?|Ses oreilles|Sa trompe|Un tapis|Des ballons
+1|Quel animal est Bambi ?|Un faon|Un lapin|Un poney|Un renard
+1|Quel héros Disney court après son ombre ?|Peter Pan|Aladdin|Pinocchio|Mowgli
+1|Comment s’appelle la fée de Peter Pan ?|Clochette|Pimprenelle|Pâquerette|Flora
+1|Qui sort de la lampe d’Aladdin ?|Un génie|Un dragon|Un tigre|Un perroquet
+1|Combien de vœux le Génie accorde-t-il à Aladdin ?|Trois|Un|Cinq|Sept
+1|Sur quoi Aladdin vole-t-il avec Jasmine ?|Un tapis volant|Un dragon|Un balai|Un nuage
+1|Comment s’appelle la Petite Sirène de Disney ?|Ariel|Belle|Ursula|Vaiana
+1|Dans « La Belle et la Bête », quel objet est Mme Samovar ?|Une théière|Une horloge|Un chandelier|Une armoire
+1|Combien de dalmatiens y a-t-il dans le titre du célèbre Disney ?|101|99|100|102
+1|Qui veut faire un manteau avec les dalmatiens ?|Cruella|Maléfique|Ursula|Yzma
+1|Dans « Le Livre de la jungle », quel animal est Baloo ?|Un ours|Une panthère|Un tigre|Un loup
+1|Dans « Ratatouille », quel animal est Rémy ?|Un rat|Une souris|Un hamster|Un hérisson
+1|Dans quelle ville se passe « Ratatouille » ?|Paris|Rome|Londres|New York
+1|Dans « Cars », comment s’appelle la voiture rouge numéro 95 ?|Flash McQueen|Martin|Doc Hudson|Francesco
+1|Avec quoi la maison de « Là-haut » s’envole-t-elle ?|Des ballons|Des oiseaux|Une fusée|Un parachute
+1|Dans « Monstres et Cie », quel monstre n’a qu’un œil ?|Bob|Sulli|Léon|Waternoose
+1|Quelle partie de Raiponce est magique ?|Ses cheveux|Ses mains|Ses yeux|Sa voix
+1|Dans « Vice-versa », que représentent Joie, Tristesse et Colère ?|Des émotions|Des planètes|Des fées|Des saisons
+1|Quelle famille de super-héros Pixar compte un bébé nommé Jack-Jack ?|Les Indestructibles|Les Aristochats|Les Robinson|Les Croods
+1|Quel est le plat préféré de Winnie l’ourson ?|Le miel|La confiture|Le saumon|Les noisettes
+1|Quel animal est Tigrou dans « Winnie l’ourson » ?|Un tigre|Un lion|Un léopard|Un chat
+1|Quelle est la couleur de Stitch ?|Bleu|Vert|Rouge|Jaune
+1|Dans « Vaiana », qui est Maui ?|Un demi-dieu|Un pirate|Un roi|Un pêcheur
+1|Quel est le prénom de la fiancée de Mickey ?|Minnie|Daisy|Clarabelle|Bianca
+1|Quel animal est Donald ?|Un canard|Une oie|Un cygne|Un coq
+1|Quel est le nom du chien de Mickey ?|Pluto|Dingo|Pongo|Volt
+1|Dans « La Belle et le Clochard », quel plat partagent les deux chiens ?|Des spaghettis|Une pizza|Un poulet|Des saucisses
+2|Dans « Le Roi lion », qui est Scar pour Simba ?|Son oncle|Son père|Son frère|Son cousin
+2|Comment s’appelle le père de Simba ?|Mufasa|Zazu|Rafiki|Ahadi
+2|Dans « Le Roi lion », quel animal est Pumbaa ?|Un phacochère|Un suricate|Un sanglier|Un hippopotame
+2|Dans « Le Roi lion », quel animal est Timon ?|Un suricate|Une mangouste|Un singe|Une hyène
+2|Dans « Le Roi lion », quel animal est Zazu ?|Un calao|Un toucan|Un perroquet|Un vautour
+2|Dans « Le Roi lion », comment s’appelle le vieux sage qui présente Simba ?|Rafiki|Zazu|Banzai|Mufasa
+2|Comment s’appelle le père de Nemo ?|Marin|Corail|Gill|Bruce
+2|Dans quelle ville Nemo est-il emmené ?|Sydney|Melbourne|Miami|Honolulu
+2|Dans « Le Monde de Nemo », chez qui se trouve l’aquarium ?|Un dentiste|Un vétérinaire|Un coiffeur|Un médecin
+2|Quel animal est Bruce dans « Le Monde de Nemo » ?|Un requin|Une tortue|Un poulpe|Un pélican
+2|Comment s’appelle le petit garçon à qui appartiennent Woody et Buzz ?|Andy|Sid|Bonnie|Al
+2|Dans « Toy Story », comment s’appelle le voisin qui casse les jouets ?|Sid|Andy|Al|Stinky Pete
+2|Quel animal est Zig-Zag dans « Toy Story » ?|Un chien à ressort|Un serpent|Un dinosaure|Un cheval
+2|Comment s’appelle le cheval de Woody ?|Pile-Poil|Maximus|Philibert|Khan
+2|Quel méchant ours en peluche sent la fraise dans « Toy Story 3 » ?|Lotso|Baloo|Koda|Petit Jean
+2|Dans « Toy Story 4 », avec quoi Fourchette est-il fabriqué ?|Un couvert en plastique|Une cuillère en bois|Un crayon|Une brosse à dents
+2|Que disent les petits aliens verts de « Toy Story » en levant les yeux ?|Le grappin !|La fusée !|La Terre !|Le chef !
+2|Dans « La Reine des neiges », comment s’appelle le renne ?|Sven|Kristoff|Olaf|Hans
+2|Quel prince trahit Anna dans « La Reine des neiges » ?|Hans|Kristoff|Éric|Philippe
+2|Comment s’appelle le royaume d’Anna et Elsa ?|Arendelle|Corona|Agrabah|DunBroch
+2|Quel nain de Blanche-Neige ne parle jamais ?|Simplet|Timide|Dormeur|Grincheux
+2|Quel est le métier des sept nains ?|Mineurs|Bûcherons|Forgerons|Bergers
+2|Comment s’appelle la méchante de « La Belle au bois dormant » ?|Maléfique|Ursula|Gothel|Trémaine
+2|Avec quel objet la Belle au bois dormant se pique-t-elle le doigt ?|Un fuseau|Une aiguille à coudre|Une rose|Une épée
+2|Quel est le prénom de la Belle au bois dormant chez Disney ?|Aurore|Ariel|Belle|Tiana
+2|Quel animal est Jiminy, la conscience de Pinocchio ?|Un criquet|Une fourmi|Un papillon|Une sauterelle
+2|Comment s’appelle le créateur de Pinocchio ?|Geppetto|Stromboli|Figaro|Maurice
+2|Comment s’appelle le lapin ami de Bambi ?|Panpan|Coco Lapin|Judy|Roger
+2|Quel animal a avalé la main du Capitaine Crochet ?|Un crocodile|Un requin|Une baleine|Un tigre
+2|Comment s’appelle l’assistant du Capitaine Crochet ?|Mouche|LeFou|Iago|Pat
+2|Où vit Peter Pan ?|Au Pays imaginaire|Au Pays des merveilles|À Agrabah|À Zootopie
+2|Quel animal est Abu, l’ami d’Aladdin ?|Un singe|Un perroquet|Un tigre|Un chat
+2|Quel animal est Iago dans « Aladdin » ?|Un perroquet|Un singe|Un serpent|Un corbeau
+2|Comment s’appelle le méchant d’« Aladdin » ?|Jafar|Scar|Hadès|Gaston
+2|Sous quel nom Aladdin se fait-il passer pour un prince ?|Prince Ali|Prince Omar|Prince Hassan|Prince Karim
+2|Contre quoi Ariel échange-t-elle sa voix ?|Des jambes|Un trésor|Une couronne|La jeunesse
+2|Quel animal est Sébastien dans « La Petite Sirène » ?|Un crabe|Un bernard-l’ermite|Une crevette|Un poulpe
+2|Comment s’appelle le poisson jaune et bleu, ami d’Ariel ?|Polochon|Nemo|Marin|Eurêka
+2|Quel objet est Lumière dans « La Belle et la Bête » ?|Un chandelier|Une horloge|Une lampe à huile|Une allumette
+2|Quel objet est Big Ben dans « La Belle et la Bête » ?|Une horloge|Une tasse|Un chandelier|Un miroir
+2|Comment s’appelle le chasseur prétentieux qui veut épouser Belle ?|Gaston|Hans|Clayton|LeFou
+2|Quelle fleur est liée au sort de la Bête ?|Une rose|Une tulipe|Un lys|Un tournesol
+2|Dans « Le Livre de la jungle », quel animal est Bagheera ?|Une panthère noire|Un tigre|Un ours|Un serpent
+2|Dans « Le Livre de la jungle », comment s’appelle le serpent ?|Kaa|Triste Sire|Nagini|Hathi
+2|Dans « Le Livre de la jungle », quel animal est Shere Khan ?|Un tigre|Un lion|Un loup|Une panthère
+2|Comment s’appelle la maman des « Aristochats » ?|Duchesse|Marie|Perdita|Lady
+2|Quel est le prénom du chat de gouttière des « Aristochats » ?|O’Malley|Berlioz|Toulouse|Figaro
+2|Dans « Les Aristochats », qui veut se débarrasser des chats ?|Edgar, le majordome|Le laitier|Le notaire|Le cocher
+2|Comment s’appellent les parents des petits dalmatiens ?|Pongo et Perdita|Rox et Rouky|Lady et Clochard|Bernard et Bianca
+2|Quel animal est « Robin des Bois » chez Disney ?|Un renard|Un loup|Un ours|Un lion
+2|Quel animal est le Prince Jean dans « Robin des Bois » ?|Un lion|Un tigre|Un loup|Un renard
+2|Que fait le Prince Jean quand il est contrarié ?|Il suce son pouce|Il se cache|Il danse|Il éternue
+2|Dans « Rox et Rouky », quels animaux sont les deux amis ?|Un renard et un chien|Un chat et un chien|Un loup et un agneau|Un ours et un lapin
+2|Quelle épée Arthur retire-t-il dans un célèbre dessin animé Disney ?|Celle plantée dans l’enclume|Celle du dragon|Celle du lac|Celle de Merlin
+2|Quel animal accompagne Merlin dans « Merlin l’Enchanteur » ?|Un hibou|Un corbeau|Un chat|Une souris
+2|Comment s’appelle le dragon de « Mulan » ?|Mushu|Elliott|Sisu|Cri-Kee
+2|Pourquoi Mulan se déguise-t-elle en homme ?|Pour remplacer son père à l’armée|Pour fuir un mariage|Pour voler l’empereur|Pour gagner une course
+2|Chez Disney, comment s’appelle le cheval ailé d’Hercule ?|Pégase|Pile-Poil|Philibert|Sven
+2|Quel est le dieu méchant dans « Hercule » de Disney ?|Hadès|Zeus|Poséidon|Hermès
+2|Qui a élevé Tarzan ?|Des gorilles|Des loups|Des ours|Des léopards
+2|Dans « Le Bossu de Notre-Dame », comment s’appelle le bossu ?|Quasimodo|Frollo|Phoebus|Clopin
+2|Dans quel État américain se passe « Lilo et Stitch » ?|Hawaï|La Floride|La Californie|L’Alaska
+2|Quel est le numéro d’expérience de Stitch ?|626|007|101|512
+2|En quel animal l’empereur Kuzco est-il transformé ?|En lama|En âne|En singe|En perroquet
+2|Dans « La Princesse et la Grenouille », dans quelle ville vit Tiana ?|La Nouvelle-Orléans|New York|Paris|Chicago
+2|Comment s’appelle le voleur qui rencontre Raiponce ?|Flynn Rider|Kristoff|Aladdin|Hans
+2|Quel ustensile Raiponce utilise-t-elle comme arme ?|Une poêle|Un rouleau à pâtisserie|Une louche|Un balai
+2|Quel animal est Pascal, l’ami de Raiponce ?|Un caméléon|Une grenouille|Un lézard|Une tortue
+2|Dans « Zootopie », quel animal est la policière Judy ?|Une lapine|Une renarde|Une gazelle|Une souris
+2|Dans « Zootopie », quels animaux très lents tiennent le bureau des cartes grises ?|Des paresseux|Des tortues|Des escargots|Des koalas
+2|Comment s’appelle le robot géant gonflable des « Nouveaux Héros » ?|Baymax|Hiro|Wall-E|Ralph
+2|Dans « Encanto », comment s’appelle l’héroïne sans pouvoir magique ?|Mirabel|Isabela|Luisa|Dolores
+2|Dans « Encanto », de quel oncle ne faut-il pas parler ?|Bruno|Félix|Agustín|Pedro
+2|Quel animal est Hei Hei, le compagnon de Vaiana ?|Un coq|Un cochon|Un crabe|Une tortue
+2|Quel est le métier de Sulli dans « Monstres et Cie » ?|Terreur d’élite|Gardien de nuit|Livreur|Professeur
+2|Que récupèrent les monstres au début de « Monstres et Cie » pour produire de l’énergie ?|Les cris des enfants|Les rêves des enfants|Les larmes|Les ronflements
+2|Quel surnom Sulli donne-t-il à la petite fille de « Monstres et Cie » ?|Bouh|Choupette|Puce|Lili
+2|Dans « Cars », comment s’appelle la dépanneuse rouillée ?|Martin|Sally|Luigi|Doc
+2|Dans quelle ville oubliée Flash McQueen se retrouve-t-il coincé ?|Radiator Springs|Route City|Motorville|Piston Town
+2|Dans « Ratatouille », comment s’appelle le jeune commis ?|Alfredo Linguini|Auguste Gusteau|Anton Ego|Skinner
+2|Comment Rémy dirige-t-il Linguini ?|En lui tirant les cheveux|En lui parlant à l’oreille|En lui pinçant le bras|En lui écrivant
+2|Quel est le métier d’Anton Ego ?|Critique gastronomique|Chef cuisinier|Inspecteur d’hygiène|Serveur
+2|Que fait le robot Wall-E sur la Terre ?|Il compacte les déchets|Il plante des arbres|Il répare des voitures|Il garde un musée
+2|De quel robot Wall-E tombe-t-il amoureux ?|Ève|Auto|Mo|Otto
+2|Dans « Là-haut », où Carl veut-il emmener sa maison ?|Aux chutes du Paradis|Au pôle Nord|Sur la Lune|À Hawaï
+2|Dans « Les Indestructibles », quel est le pouvoir de Violette ?|Se rendre invisible|Courir très vite|S’étirer|Voler
+2|Dans « Les Indestructibles », quel est le pouvoir de Flèche ?|Courir très vite|Se rendre invisible|Soulever des voitures|Cracher du feu
+2|Dans « Rebelle », en quel animal la mère de Mérida est-elle transformée ?|En ours|En loup|En cerf|En corbeau
+2|Dans « Coco », quelle fête mexicaine sert de décor ?|Le Jour des morts|Le Carnaval|Noël|La fête nationale
+2|Dans « Coco », que rêve de devenir Miguel ?|Musicien|Cordonnier|Footballeur|Torero
+2|Dans « Vice-versa », comment s’appelle la petite fille ?|Riley|Bonnie|Bouh|Mei
+2|Dans « Vice-versa 2 », quelle nouvelle émotion orange arrive ?|Anxiété|Ennui|Envie|Embarras
+2|Dans « Alerte rouge », en quoi Mei se transforme-t-elle ?|En panda roux géant|En dragon|En tigre|En renard
+2|Dans quel film Pixar deux monstres marins passent-ils l’été en Italie ?|Luca|Coco|Soul|Élio
+2|Que saute la petite lampe du logo Pixar pour l’écraser ?|La lettre I|La lettre P|La lettre X|La lettre A
+3|Quel est le premier long métrage d’animation de Disney ?|Blanche-Neige et les Sept Nains|Pinocchio|Fantasia|Cendrillon
+3|En quelle année « Blanche-Neige et les Sept Nains » est-il sorti aux États-Unis ?|1937|1928|1945|1950
+3|Quel est le premier long métrage de Pixar ?|Toy Story|1001 pattes|Monstres et Cie|Cars
+3|En quelle année le premier « Toy Story » est-il sorti aux États-Unis ?|1995|1991|1998|2001
+3|Dans quel court métrage de 1928 Mickey siffle-t-il à la barre d’un bateau ?|Steamboat Willie|Plane Crazy|Fantasia|Le Brave Petit Tailleur
+3|Dans « Fantasia », quel rôle joue Mickey ?|L’apprenti sorcier|Le chef d’orchestre|Le pirate|Le tailleur
+3|Dans quel pays se passe « La Belle et la Bête » de Disney ?|En France|En Italie|En Autriche|En Angleterre
+3|Quel est le nom de famille des « Indestructibles » ?|Parr|Baker|Robinson|Pearson
+3|Quel musicien a composé les chansons du « Roi lion » avec Tim Rice ?|Elton John|Phil Collins|Sting|Hans Zimmer
+3|Quel chanteur a signé les chansons de « Tarzan » ?|Phil Collins|Elton John|Billy Joel|Sting

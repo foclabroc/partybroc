@@ -20,7 +20,7 @@ async function q(sql, params) {
 }
 
 // Catégories du Quiz qui ne sortent que si l'hôte les choisit (réglage « Thème »)
-export const QUIZ_THEMES = ['Malcolm'];
+export const QUIZ_THEMES = ['Malcolm', 'Années 90-2000', 'Disney / Pixar'];
 
 export const db = {
   enabled: () => pool !== null,
