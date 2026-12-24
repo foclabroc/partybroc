@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Bruitages de PartyBroc (écran TV), fabriqués par synthèse : aucun droit d'auteur.
 
-    python3 tools/bruitages.py      → app/assets/sfx/*.ogg
+    python3 tools/bruitages.py               → app/assets/sfx/*.ogg
+    python3 tools/bruitages.py verre tic     → seulement ces sons
 
 Chaque son peut être remplacé par un autre .ogg du même nom (Pixabay, Mixkit…).
 """
 import subprocess
+import sys
 import tempfile
 import wave
 from pathlib import Path
@@ -40,6 +42,8 @@ def lowpass(x, cutoff):
 
 
 def save(name, x, gain=0.9):
+    if len(sys.argv) > 1 and name not in sys.argv[1:]:
+        return
     x = np.asarray(x, dtype=np.float64)
     x = x / (np.max(np.abs(x)) + 1e-9) * gain
     # petit fondu de fin pour éviter le clic
@@ -182,6 +186,60 @@ def des():
             vol *= 0.5
     return out
 
+
+def chrono(tac=False):
+    """Duel fatal : chronomètre mécanique, « tic » puis « tac » un peu plus grave"""
+    x = t(0.11)
+    k = 0.78 if tac else 1.0
+    r = np.random.default_rng(12 if tac else 11)
+    out = np.zeros(len(x))
+    for at, vol in [(0.0, 1.0), (0.014, 0.45)]:      # l'ancre touche deux fois la roue
+        y = np.clip(x - at, 0, None)
+        on = x >= at
+        n = r.standard_normal(len(x))
+        out += on * vol * 0.9 * (n - lowpass(n, 2500)) * np.exp(-y / 0.0018)
+        for f, a, d in [(2650, 1, 0.010), (4300, 0.7, 0.007), (6100, 0.35, 0.005), (820, 0.5, 0.014)]:
+            out += on * vol * a * np.sin(2 * np.pi * f * k * y) * np.exp(-y / d)
+    return out
+
+
+def clochette():
+    """Bonne réponse : clochette de comptoir, deux petits coups"""
+    x = t(1.3)
+    out = np.zeros(len(x))
+    for at, vol in [(0.0, 0.8), (0.13, 1.0)]:
+        y = np.clip(x - at, 0, None)
+        on = (x >= at) * np.clip(y / 0.001, 0, 1)
+        for f, a, d in [(2217, 1, 0.42), (2229, 0.5, 0.40), (4470, 0.4, 0.20), (5985, 0.25, 0.13), (8300, 0.12, 0.06)]:
+            out += on * vol * a * np.sin(2 * np.pi * f * y) * np.exp(-y / d)
+    return out
+
+
+def verre():
+    """Mauvaise réponse : un verre qui éclate, puis les morceaux qui retombent"""
+    r = np.random.default_rng(23)
+    x = t(1.25)
+    n = r.standard_normal(len(x))
+    out = 1.3 * (n - lowpass(n, 3000)) * np.exp(-x / 0.035)            # le choc
+    out += 0.5 * np.sin(2 * np.pi * 240 * x) * np.exp(-x / 0.02)
+
+    def eclat(at, vol):
+        i = int(at * SR)
+        y = np.arange(min(len(out) - i, int(SR * 0.3))) / SR
+        f, d = r.uniform(2400, 8500), r.uniform(0.012, 0.06)
+        for k, a in [(1, 1), (1.47, 0.5), (2.09, 0.3)]:
+            if f * k < 16000:
+                out[i:i + len(y)] += vol * a * np.sin(2 * np.pi * f * k * y + r.uniform(0, 6)) * np.exp(-y / d)
+
+    for _ in range(38):                                                 # la casse
+        eclat(abs(r.normal(0, 0.035)), r.uniform(0.15, 0.5))
+    for _ in range(46):                                                 # les morceaux par terre
+        at = 0.16 + r.exponential(0.22)
+        if at < 1.1:
+            eclat(at, r.uniform(0.1, 0.5) * np.exp(-at / 0.45))
+    return out
+
+
 if __name__ == '__main__':
     print('Bruitages →', OUT)
     save('pop', pop(), 0.7)
@@ -194,3 +252,7 @@ if __name__ == '__main__':
     save('applause', applause(), 0.6)
     save('des', des())
     save('tour', tour())
+    save('tic', chrono(), 0.7)
+    save('tac', chrono(tac=True), 0.7)
+    save('clochette', clochette(), 0.75)
+    save('verre', verre(), 0.85)

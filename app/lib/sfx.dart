@@ -13,7 +13,7 @@ class Sfx {
   Sfx._();
   static final instance = Sfx._();
 
-  static const names = ['pop', 'tick', 'whoosh', 'ding', 'buzz', 'fanfare', 'boom', 'applause', 'des'];
+  static const names = ['pop', 'tick', 'whoosh', 'ding', 'buzz', 'fanfare', 'boom', 'applause', 'des', 'tic', 'tac', 'clochette', 'verre'];
   static const volume = 0.8;
 
   // Quelques lecteurs en tourniquet : deux sons peuvent se chevaucher (feu d'artifice…)
@@ -155,17 +155,18 @@ class SfxDirector {
     final id = last == null ? null : Object.hash(last['ok'], last['text']);
     final run = live['run'] == true;
     if (id != null && id != _fatQ) {
-      Sfx.instance.play(last!['ok'] == true ? 'ding' : last['pass'] == true ? 'whoosh' : 'buzz');
+      Sfx.instance.play(last!['ok'] == true ? 'clochette' : last['pass'] == true ? 'whoosh' : 'verre');
     } else if (run) {
       Sfx.instance.play('whoosh', vol: .7);
     }
     _fatQ = id;
     if (!run) return;
-    // Tic-tac sous 10 secondes
+    // Chronomètre : tic, tac à chaque seconde, plus fort sous 10 secondes, deux fois plus vite sous 5
     final left = ((live['t'] as List?)?[(live['hand'] as num?)?.toInt() ?? 0] as num?)?.toInt() ?? 0;
-    for (var s = 10; s >= 1; s--) {
-      final at = left - s * 1000;
-      if (at >= 0) _ticks.add(Timer(Duration(milliseconds: at), () => Sfx.instance.play('tick', vol: s > 5 ? .7 : 1)));
+    for (var h = left ~/ 500; h >= 1; h--) {
+      if (h.isOdd && h > 10) continue; // h = demi-secondes restantes
+      final tic = h > 10 ? (h ~/ 2).isEven : h.isEven;
+      _ticks.add(Timer(Duration(milliseconds: left - h * 500), () => Sfx.instance.play(tic ? 'tic' : 'tac', vol: h > 20 ? .55 : 1)));
     }
   }
 
