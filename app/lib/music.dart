@@ -8,9 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Musique de fond de l'écran TV : « salon » au salon et au podium, « jeu » pendant les parties.
 /// Salon : les morceaux salon_*.ogg en lecture aléatoire (le suivant démarre tout seul,
-/// jamais deux fois le même d'affilée). Jeu : jeu.ogg en boucle. Fichiers dans assets/music/
-/// (jeu : Mixkit, licence gratuite sans mention obligatoire ; licence Pixabay pour les autres :
-/// salon_cocktail Alex Morgan, salon_happy The_Mountain, salon_funky BombinSound,
+/// jamais deux fois le même d'affilée). Jeu : jeu_funk.ogg en boucle. Fichiers dans assets/music/
+/// (licence Pixabay : jeu_funk Monument_Music, salon_cocktail Alex Morgan, salon_happy The_Mountain, salon_funky BombinSound,
 /// noel1…3 Melodigne, pour le Loto en thème Noël).
 /// Android : aucun de nos lecteurs ne prend le « focus audio ». Par défaut, chaque
 /// lecteur le prend en démarrant, et Android met alors en pause celui qui jouait :
@@ -30,7 +29,7 @@ class Music {
 
   static const playlists = <String, List<String>>{
     'salon': ['salon_cocktail', 'salon_happy', 'salon_funky'],
-    'jeu': ['jeu'],
+    'jeu': ['jeu_funk'],
     // Loto en thème Noël : 3 musiques de Noël (Melodigne, Pixabay) enchaînées, jamais la même deux fois d'affilée
     'noel': ['noel1', 'noel2', 'noel3'],
   };
