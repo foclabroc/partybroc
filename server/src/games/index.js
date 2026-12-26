@@ -66,7 +66,7 @@ export const GAMES = [
       perso: { label: 'Vos propres questions', values: QDN.persos, def: QDN.persos[0] },
     } },
   { id: 'reflexes',  title: 'Course de réflexes', emoji: '⚡', min: 1, cat: 'fun', ready: true, impl: ReflexesGame,
-    pitch: '8 épreuves éclair : feu vert, cibles, flèches, chrono… le plus rapide gagne.',
+    pitch: '16 épreuves éclair : feu vert, pigeon vole, tape-taupe, chrono… le plus rapide gagne.',
     options: { trials: { label: 'Épreuves', values: RFX.trials, def: RFX.defaultTrials } } },
   { id: 'droles',    title: 'Réponses drôles',  emoji: '😂', min: 3, cat: 'fun', ready: true, impl: DrolesGame,
     pitch: 'Complète la phrase, tout le monde vote pour la meilleure.',

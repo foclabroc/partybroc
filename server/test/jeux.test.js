@@ -106,10 +106,10 @@ try {
     const { tv, ps } = await setup(['Ana', 'Ben', 'Cléo']);
     const [a, b, c] = ps;
     a.send({ t: 'select_game', game: 'reflexes' });
-    a.send({ t: 'game_option', key: 'trials', value: 12 });
+    a.send({ t: 'game_option', key: 'trials', value: 16 });
     a.send({ t: 'start_game' });
     const seen = new Set();
-    for (let k = 0; k < 12; k++) {
+    for (let k = 0; k < 16; k++) {
       let g = (await live(tv, (g) => g.id === 'reflexes' && g.index === k && g.phase === 'ready', 6000)).room.game;
       seen.add(g.type);
       if (g.type === 'feu') {
@@ -191,11 +191,48 @@ try {
         assert.deepEqual(g.order.map((o) => o.pid), [c.pid, a.pid, b.pid]);
         assert.ok(g.order[0].stopped < 1500);
         assert.equal(g.order[1].rt, g.target - 200);
-      }
+      } else if (['ordre', 'bulles', 'jumeaux', 'pigeon', 'contraire'].includes(g.type)) {
+        const [key, len, steps] = { ordre: ['nums', 12, 12], bulles: ['bubbles', 20, 12], jumeaux: ['grid', 16, 2], pigeon: ['birds', 8, 8], contraire: ['arrows', 6, 6] }[g.type];
+        assert.ok(!(key in g), `${g.type} caché avant le départ`);
+        g = (await live(tv, (g) => g.index === k && g.phase === 'go')).room.game;
+        assert.equal(g[key].length, len);
+        if (g.type === 'ordre') assert.deepEqual([...g.nums].sort((x, y) => x - y), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+        if (g.type === 'bulles') assert.equal(g.bubbles.filter((x) => x === 1).length, 12);
+        if (g.type === 'jumeaux') { assert.equal(g.grid.filter((x) => x === g.twin).length, 2); assert.equal(new Set(g.grid).size, 15); }
+        if (g.type === 'pigeon') assert.ok(g.birds.some((x) => x[2]) && g.birds.some((x) => !x[2]));
+        gm(a, { t: 'rfx', k, rt: 10, e: 1 }); gm(b, { t: 'rfx', k, rt: 10, e: 0 }); gm(c, { t: 'rfx', k, rt: 10, e: 3 });
+        g = (await live(tv, (g) => g.index === k && g.phase === 'result')).room.game;
+        assert.deepEqual(g.order.map((o) => o.pid), [b.pid, a.pid, c.pid]);
+        assert.equal(g.order[0].rt, steps * 80, 'temps au moins humain');
+      } else if (g.type === 'taupes') {
+        g = (await live(tv, (g) => g.index === k && g.phase === 'go')).room.game;
+        const max = g.moles.filter((x) => !x[1]).length;
+        assert.equal(g.moles.length - max, 4, '4 bombes');
+        g.moles.forEach(([c], i) => assert.ok(!g.moles.slice(Math.max(0, i - 3), i).some((x) => x[0] === c)));
+        gm(a, { t: 'rfx', k, n: 5, rt: 2000 }); gm(b, { t: 'rfx', k, n: 999, rt: 1 }); gm(c, { t: 'rfx', k, n: 5, rt: 1500 });
+        g = (await live(tv, (g) => g.index === k && g.phase === 'result', 3000)).room.game;
+        assert.deepEqual(g.order.map((o) => [o.pid, o.n, o.pts]), [[b.pid, max, 500], [c.pid, 5, 400], [a.pid, 5, 300]]);
+      } else if (g.type === 'pareil') {
+        g = (await live(tv, (g) => g.index === k && g.phase === 'go')).room.game;
+        const m = g.frames.length - 1;
+        g.frames.forEach(([x, y], i) => assert.equal(x === y, i === m));
+        gm(c, { t: 'rfx', k, rt: 1 }); // trop tôt
+        await sleep(m * g.step + 60);
+        gm(a, { t: 'rfx', k, rt: m * g.step + 250 }); gm(b, { t: 'rfx', k, rt: m * g.step + 150 });
+        g = (await live(tv, (g) => g.index === k && g.phase === 'result')).room.game;
+        assert.deepEqual(g.falseStart, [c.pid]);
+        assert.deepEqual(g.order.map((o) => [o.pid, o.rt]), [[b.pid, 150], [a.pid, 250]]);
+      } else if (g.type === 'zone') {
+        g = (await live(tv, (g) => g.index === k && g.phase === 'go')).room.game;
+        gm(a, { t: 'rfx', k, rt: Math.round(g.center * g.period / 2) }); gm(b, { t: 'rfx', k, rt: 0 });
+        g = (await live(tv, (g) => g.index === k && g.phase === 'result', 3000)).room.game;
+        assert.deepEqual(g.order.map((o) => o.pid), [a.pid, b.pid]);
+        assert.ok(g.order[0].rt < 15);
+      } else assert.fail(g.type);
     }
-    assert.equal(seen.size, 8, 'les 8 épreuves');
+    assert.equal(seen.size, 16, 'les 16 épreuves');
     await live(tv, (g) => g.phase === 'podium', 4000);
-    step('Course de réflexes : feu vert (faux départ, temps bornés), taps plafonnés, couleur de l’encre, compte des emojis, cibles, flèches (pénalités), intrus, chrono à l’aveugle, 8 épreuves différentes');
+    step('Course de réflexes : feu vert (faux départ, temps bornés), taps plafonnés, couleur de l’encre, compte des emojis, cibles, flèches (pénalités), intrus, chrono à l’aveugle, ordre, ballons, jumeaux, pigeon vole, flèches à l’envers, taupes, pareils, zone : 16 épreuves différentes');
     for (const x of [tv, ...ps]) x.close();
   }
 

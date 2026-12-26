@@ -22,6 +22,14 @@ const _info = {
   'fleches': ('⬅️', 'Flèches', 'Touche la direction de chaque flèche. Une erreur = 1 seconde de pénalité !'),
   'intrus': ('🔎', 'L’intrus', 'Un seul emoji est différent des autres sur ton téléphone : trouve-le !'),
   'chrono': ('⏱️', 'Chrono à l’aveugle', 'Le chrono disparaît vite : arrête-le pile au temps demandé !'),
+  'ordre': ('🔢', 'Dans l’ordre', 'Touche les nombres de 1 à 12 dans l’ordre. Une erreur = 1 seconde de pénalité !'),
+  'bulles': ('🎈', 'Ballons', 'Éclate tous les ballons, sans toucher les cactus ! Un cactus = 1 seconde de pénalité.'),
+  'jumeaux': ('🍒', 'Les jumeaux', 'Deux emojis sont identiques sur ton téléphone : touche les deux ! Une erreur = 1 seconde.'),
+  'pigeon': ('🕊️', 'Pigeon vole', 'Ça vole ou ça ne vole pas ? Réponds 8 fois, vite ! Une erreur = 1 seconde de pénalité.'),
+  'contraire': ('🙃', 'Flèches à l’envers', 'Touche la direction OPPOSÉE à la flèche ! Une erreur = 1 seconde de pénalité.'),
+  'taupes': ('🔨', 'Tape-taupe', 'Tape les taupes qui sortent, mais pas les bombes : une bombe = une taupe en moins !'),
+  'pareil': ('✋', 'Stop aux pareils', 'Deux emojis défilent : tape dès qu’ils sont IDENTIQUES. Trop tôt = faux départ !'),
+  'zone': ('📍', 'Pile dedans', 'Le curseur va et vient : arrête-le au plus près du milieu de la zone verte !'),
 };
 
 const _arrows = ['⬅️', '➡️', '⬆️', '⬇️'];
@@ -31,8 +39,10 @@ String _sec(num ms, [int digits = 3]) => '${(ms / 1000).toStringAsFixed(digits).
 
 String _metric(Map<String, dynamic> o, String type) => switch (type) {
       'taps' => '${o['n']} taps',
+      'taupes' => '${o['n']} taupe${(o['n'] as num) > 1 ? 's' : ''}',
+      'zone' => (o['rt'] as num) == 0 ? 'Pile au milieu !' : 'à ${((o['rt'] as num) / 10).toStringAsFixed(1).replaceAll('.', ',')} % du milieu',
       'chrono' => '${_sec(o['stopped'] as num? ?? 0, 2)} (écart ${_sec(o['rt'] as num, 2)})',
-      'fleches' => '${_sec(o['rt'] as num)}${(o['e'] as num? ?? 0) > 0 ? ' (${o['e']} erreur${(o['e'] as num) > 1 ? 's' : ''})' : ''}',
+      'fleches' || 'contraire' || 'ordre' || 'bulles' || 'jumeaux' || 'pigeon' => '${_sec(o['rt'] as num)}${(o['e'] as num? ?? 0) > 0 ? ' (${o['e']} erreur${(o['e'] as num) > 1 ? 's' : ''})' : ''}',
       _ => _sec(o['rt'] as num),
     };
 
@@ -95,7 +105,7 @@ class RfxTv extends StatelessWidget {
           ),
           child: Text(go ? 'TAPEZ !' : 'Attendez…', style: Pb.t(110, weight: 700, color: Colors.white)),
         );
-      case 'taps':
+      case 'taps' || 'taupes':
         center = _race();
       case 'couleur':
         final word = live.i('word', -1), ink = live.i('ink', -1);
@@ -104,7 +114,7 @@ class RfxTv extends StatelessWidget {
             : Text(rfxNames[word], style: Pb.t(300, weight: 700, color: rfxColors[ink]));
       case 'compte':
         center = live.phase == 'show' ? _emojiGrid(live.s('emoji') ?? '⭐', _cells()) : _countAsk();
-      case 'cible' || 'fleches' || 'intrus':
+      case 'cible' || 'fleches' || 'intrus' || 'ordre' || 'bulles' || 'jumeaux' || 'pigeon' || 'contraire' || 'pareil' || 'zone':
         center = Column(mainAxisSize: MainAxisSize.min, children: [
           Text(_info[type]!.$1, style: const TextStyle(fontSize: 200)),
           Text('Sur ton téléphone, vite !', style: Pb.t(80, weight: 700)),
@@ -127,7 +137,7 @@ class RfxTv extends StatelessWidget {
           if (live.phase == 'go' && type != 'feu') TimeCircle(endsIn: live.endsIn, duration: live.duration, size: 100),
         ]),
         Expanded(child: Center(child: center)),
-        if (type != 'taps') SizedBox(height: 90, child: TvWhoDone(room: room, done: done, label: 'ont joué')),
+        if (type != 'taps' && type != 'taupes') SizedBox(height: 90, child: TvWhoDone(room: room, done: done, label: 'ont joué')),
       ]),
     );
   }
@@ -203,6 +213,7 @@ class RfxTv extends StatelessWidget {
           if (type == 'compte') TvChip(text: 'Il y en avait ${live.i('answer')} ${live.s('emoji') ?? ''}', color: Pb.yellow, size: 40),
           if (type == 'chrono') TvChip(text: 'Objectif : ${_sec(live.i('target'), 0)}', color: Pb.yellow, size: 40),
           if (type == 'intrus') TvChip(text: 'L’intrus : ${live.s('odd') ?? ''} parmi les ${live.s('base') ?? ''}', color: Pb.yellow, size: 40),
+          if (type == 'jumeaux') TvChip(text: 'Les jumeaux : ${live.s('twin') ?? ''} ${live.s('twin') ?? ''}', color: Pb.yellow, size: 40),
           if (type == 'couleur' && live.i('ink', -1) >= 0)
             TvChip(text: 'Il fallait : ${rfxNames[live.i('ink')].toLowerCase()}', color: rfxColors[live.i('ink')], size: 40),
         ]),
@@ -259,7 +270,11 @@ class _RfxPlayState extends State<RfxPlay> {
   bool _sent = false; // déjà répondu à cette épreuve (en attendant la confirmation du serveur)
   int _step = 0; // cibles touchées / flèches réussies
   int _errors = 0; // flèches : erreurs
-  Timer? _chronoTimer; // chrono : affichage du début
+  final _hit = <int>{}; // cases déjà touchées (ballons, jumeaux, taupes)
+  int _wrong = -1; // dernière case ratée, en rouge un court instant
+  Timer? _wrongTimer;
+  int _moleMs = 0; // taupes : temps de réaction cumulé
+  Timer? _chronoTimer; // redessin régulier : chrono (début), taupes, pareil, zone
 
   Map<String, dynamic> get live => widget.live;
   String get type => live.s('type') ?? '';
@@ -288,6 +303,9 @@ class _RfxPlayState extends State<RfxPlay> {
       _sentTaps = -1;
       _step = 0;
       _errors = 0;
+      _hit.clear();
+      _wrong = -1;
+      _moleMs = 0;
     }
     _chronoTimer?.cancel();
     if (live.phase == 'go' && type == 'chrono') {
@@ -298,11 +316,17 @@ class _RfxPlayState extends State<RfxPlay> {
         if (_watch.elapsedMilliseconds > 1500) t.cancel();
       });
     }
+    if (live.phase == 'go' && const {'taupes', 'pareil', 'zone'}.contains(type)) {
+      _chronoTimer = Timer.periodic(Duration(milliseconds: type == 'zone' ? 16 : 40), (t) {
+        if (!mounted || _sent) return t.cancel();
+        setState(() {});
+      });
+    }
     if (live.phase == 'go') {
       _watch
         ..reset()
         ..start();
-      if (type == 'taps') {
+      if (type == 'taps' || type == 'taupes') {
         _tapTimer?.cancel();
         _tapTimer = Timer.periodic(const Duration(milliseconds: 200), (_) => _flushTaps());
       }
@@ -314,9 +338,9 @@ class _RfxPlayState extends State<RfxPlay> {
   }
 
   void _flushTaps() {
-    if (type != 'taps' || _taps == _sentTaps) return;
+    if ((type != 'taps' && type != 'taupes') || _taps == _sentTaps) return;
     _sentTaps = _taps;
-    _msg({'n': _taps});
+    _msg({'n': _taps, if (type == 'taupes') 'rt': _moleMs});
   }
 
   void _msg(Map<String, dynamic> m) => widget.send({'t': 'game_msg', 'm': {'t': 'rfx', 'k': k, ...m}});
@@ -329,10 +353,31 @@ class _RfxPlayState extends State<RfxPlay> {
     setState(() {});
   }
 
+  // Une étape ratée : +1 s, la case devient rouge un instant
+  void _miss(int i) {
+    HapticFeedback.heavyImpact();
+    setState(() {
+      _errors++;
+      _wrong = i;
+    });
+    _wrongTimer?.cancel();
+    _wrongTimer = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _wrong = -1);
+    });
+  }
+
+  // Une étape réussie ; la dernière envoie le temps
+  void _good(int total) {
+    HapticFeedback.selectionClick();
+    setState(() => _step++);
+    if (_step >= total) _answer({'e': _errors});
+  }
+
   @override
   void dispose() {
     _tapTimer?.cancel();
     _chronoTimer?.cancel();
+    _wrongTimer?.cancel();
     super.dispose();
   }
 
@@ -421,9 +466,9 @@ class _RfxPlayState extends State<RfxPlay> {
             ]);
           }),
         );
-      case 'fleches':
+      case 'fleches' || 'contraire':
         if (done) return const PhoneCenter(emoji: '✅', title: 'Fini !', sub: 'Regarde la TV');
-        if (live.phase != 'go') return const PhoneCenter(emoji: '⬅️', title: 'Prépare-toi…');
+        if (live.phase != 'go') return const PhoneCenter(emoji: '👉', title: 'Prépare-toi…');
         final arrows = [for (final a in (live['arrows'] as List?) ?? const []) (a as num).toInt()];
         if (_step >= arrows.length) return const SizedBox.shrink();
         Widget btn(int d) => Expanded(
@@ -431,7 +476,9 @@ class _RfxPlayState extends State<RfxPlay> {
                 padding: const EdgeInsets.all(6),
                 child: Listener(
                   onPointerDown: (_) {
-                    if (d == arrows[_step]) {
+                    if (_step >= arrows.length) return;
+                    // à l'envers : 0 ↔ 1 (gauche, droite), 2 ↔ 3 (haut, bas)
+                    if (d == (type == 'contraire' ? arrows[_step] ^ 1 : arrows[_step])) {
                       HapticFeedback.selectionClick();
                       setState(() => _step++);
                       if (_step >= arrows.length) _answer({'e': _errors});
@@ -452,6 +499,7 @@ class _RfxPlayState extends State<RfxPlay> {
           padding: const EdgeInsets.fromLTRB(12, 44, 12, 12),
           child: Column(children: [
             Text('${_step + 1} / ${arrows.length}${_errors > 0 ? '   ❌ $_errors' : ''}', style: Pb.t(20, weight: 700, color: Pb.muted)),
+            if (type == 'contraire') Text('Touche l’OPPOSÉ !', style: Pb.t(22, weight: 700, color: Pb.yellow)),
             Expanded(child: Center(child: Text(_arrows[arrows[_step]], style: const TextStyle(fontSize: 130)))),
             SizedBox(height: 120, child: Row(children: [btn(0), btn(2)])),
             SizedBox(height: 120, child: Row(children: [btn(3), btn(1)])),
@@ -504,6 +552,173 @@ class _RfxPlayState extends State<RfxPlay> {
             Expanded(child: _bigButton(color: Pb.pink, label: 'STOP', onDown: () => _answer({}))),
           ]),
         );
+      case 'ordre':
+        if (done) return const PhoneCenter(emoji: '✅', title: 'Fini !', sub: 'Regarde la TV');
+        final nums = _ints('nums');
+        return _steps('Touche le ${_step + 1}', 12, _cellGrid(3, nums.length, (i, side) {
+          final gone = nums[i] <= _step;
+          return _tile(
+            color: _wrong == i ? Pb.red : gone ? Pb.card.withValues(alpha: .4) : Pb.answerColors[i % 4],
+            onDown: () {
+              if (gone) return;
+              nums[i] == _step + 1 ? _good(12) : _miss(i);
+            },
+            child: gone ? null : Text('${nums[i]}', style: Pb.t(side * .5, weight: 700, color: Colors.white)),
+          );
+        }));
+      case 'bulles':
+        if (done) return const PhoneCenter(emoji: '🎈', title: 'Tous éclatés !', sub: 'Regarde la TV');
+        final b = _ints('bubbles');
+        return _steps('Éclate les ballons !', 12, _cellGrid(4, b.length, (i, side) {
+          if (b[i] == 0) return const SizedBox.shrink();
+          final popped = _hit.contains(i);
+          return _tile(
+            color: _wrong == i ? Pb.red : Colors.transparent,
+            onDown: () {
+              if (popped) return;
+              if (b[i] == 2) return _miss(i);
+              _hit.add(i);
+              _good(12);
+            },
+            child: popped ? null : Text(b[i] == 2 ? '🌵' : '🎈', style: TextStyle(fontSize: side * .7)),
+          );
+        }));
+      case 'jumeaux':
+        if (done) return const PhoneCenter(emoji: '🍒', title: 'Trouvés !', sub: 'Regarde la TV');
+        final grid = [for (final e in (live['grid'] as List?) ?? const []) e as String];
+        final twin = live.s('twin');
+        return _steps('Où sont les jumeaux ?', 2, _cellGrid(4, grid.length, (i, side) {
+          return _tile(
+            color: _wrong == i ? Pb.red : _hit.contains(i) ? Pb.green : Pb.card,
+            onDown: () {
+              if (_hit.contains(i)) return;
+              if (grid[i] != twin) return _miss(i);
+              _hit.add(i);
+              _good(2);
+            },
+            child: Text(grid[i], style: TextStyle(fontSize: side * .58)),
+          );
+        }));
+      case 'pigeon':
+        if (done) return const PhoneCenter(emoji: '✅', title: 'Fini !', sub: 'Regarde la TV');
+        final birds = [for (final e in (live['birds'] as List?) ?? const []) e as List];
+        if (_step >= birds.length) return const PhoneCenter(emoji: '🕊️', title: 'Prépare-toi…');
+        final bird = birds[_step];
+        Widget choice(int v, String label, Color color) => Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: _tile(
+                  color: color,
+                  onDown: () {
+                    if (_step >= birds.length) return;
+                    birds[_step][2] == v ? _good(birds.length) : _miss(v);
+                  },
+                  child: Text(label, textAlign: TextAlign.center, style: Pb.t(30, weight: 700, color: Colors.white, height: 1.1)),
+                ),
+              ),
+            );
+        return _steps(
+          'Ça vole ?',
+          birds.length,
+          Column(children: [
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(bird[0] as String, style: const TextStyle(fontSize: 130)),
+                  Text(bird[1] as String, style: Pb.t(44, weight: 700, color: _wrong >= 0 ? Pb.red : Pb.text)),
+                ]),
+              ),
+            ),
+            SizedBox(height: 170, child: Row(children: [choice(1, 'VOLE', Pb.answerColors[1]), choice(0, 'NE VOLE\nPAS', Pb.answerColors[0])])),
+          ]),
+        );
+      case 'taupes':
+        if (live.phase != 'go') return const PhoneCenter(emoji: '🔨', title: 'Prépare-toi…');
+        final moles = [for (final e in (live['moles'] as List?) ?? const []) [for (final v in e as List) (v as num).toInt()]];
+        final every = live.i('every', 560), up = live.i('up', 950);
+        final ms = _watch.elapsedMilliseconds;
+        // trou → n° de la taupe (ou bombe) visible en ce moment
+        final visible = <int, int>{
+          for (var i = 0; i < moles.length; i++)
+            if (ms >= i * every && ms < i * every + up) moles[i][0]: i,
+        };
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 44, 12, 12),
+          child: Column(children: [
+            Text('$_taps taupe${_taps > 1 ? 's' : ''}', style: Pb.t(26, weight: 700, color: Pb.yellow)),
+            const SizedBox(height: 8),
+            Expanded(
+              child: _cellGrid(3, 12, (i, side) {
+                final m = visible[i];
+                final hit = m != null && _hit.contains(m);
+                final bomb = m != null && moles[m][1] == 1;
+                return _tile(
+                  color: hit ? (bomb ? Pb.red : Pb.green) : const Color(0xFF5A3A22),
+                  onDown: () {
+                    if (m == null || hit) return;
+                    _hit.add(m);
+                    bomb ? HapticFeedback.heavyImpact() : HapticFeedback.selectionClick();
+                    setState(() {
+                      if (bomb) {
+                        if (_taps > 0) _taps--;
+                      } else {
+                        _taps++;
+                        _moleMs += _watch.elapsedMilliseconds - m * every;
+                      }
+                    });
+                    _flushTaps(); // tout de suite : la dernière taupe sort juste avant la fin
+                  },
+                  child: m == null ? null : Text(hit ? '💥' : bomb ? '💣' : '🐹', style: TextStyle(fontSize: side * .62)),
+                );
+              }),
+            ),
+          ]),
+        );
+      case 'pareil':
+        if (you.yb('falseStart')) return const PhoneCenter(emoji: '🚫', title: 'Trop tôt !', sub: 'Ils n’étaient pas pareils…', color: Pb.red);
+        if (done) return const PhoneCenter(emoji: '✋', title: 'Tapé !', sub: 'Regarde la TV');
+        final frames = [for (final e in (live['frames'] as List?) ?? const []) e as List];
+        if (live.phase != 'go' || frames.isEmpty) return const PhoneCenter(emoji: '✋', title: 'Prépare-toi…');
+        final at = _watch.elapsedMilliseconds ~/ live.i('step', 850);
+        final pair = frames[at < frames.length ? at : frames.length - 1];
+        return Listener(
+          onPointerDown: (_) => _answer({}),
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(16, 44, 16, 16),
+            padding: const EdgeInsets.all(12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Pb.card, borderRadius: BorderRadius.circular(32)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('${pair[0]} ${pair[1]}', style: const TextStyle(fontSize: 120)),
+                const SizedBox(height: 40),
+                Text('Tape quand ils sont PAREILS', style: Pb.t(24, weight: 700, color: Pb.yellow)),
+              ]),
+            ),
+          ),
+        );
+      case 'zone':
+        if (done) return const PhoneCenter(emoji: '📍', title: 'Arrêté !', sub: 'Regarde la TV');
+        if (live.phase != 'go') return const PhoneCenter(emoji: '📍', title: 'Prépare-toi…');
+        final period = live.i('period', 1700);
+        final x = (_watch.elapsedMilliseconds % period) / period;
+        final center = (live['center'] as num?)?.toDouble() ?? .5;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 44, 16, 16),
+          child: Column(children: [
+            Text('Au milieu du vert !', style: Pb.t(24, weight: 700, color: Pb.yellow)),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 90,
+              width: double.infinity,
+              child: CustomPaint(painter: _ZonePainter(x < .5 ? x * 2 : 2 - x * 2, center)),
+            ),
+            const SizedBox(height: 8),
+            Expanded(child: _bigButton(color: Pb.pink, label: 'STOP', onDown: () => _answer({}))),
+          ]),
+        );
       case 'compte':
         if (live.phase == 'show') return const PhoneCenter(emoji: '👀', title: 'Compte sur la TV !');
         if (done) return const PhoneCenter(emoji: '✅', title: 'Réponse envoyée', sub: 'Regarde la TV');
@@ -531,6 +746,47 @@ class _RfxPlayState extends State<RfxPlay> {
     }
     return const SizedBox.shrink();
   }
+
+  List<int> _ints(String key) => [for (final v in (live[key] as List?) ?? const []) (v as num).toInt()];
+
+  // Épreuve à étapes : consigne, avancement, erreurs, puis le jeu
+  Widget _steps(String title, int total, Widget child) {
+    if (live.phase != 'go') return const PhoneCenter(emoji: '⚡', title: 'Prépare-toi…');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 44, 12, 12),
+      child: Column(children: [
+        Text(title, style: Pb.t(24, weight: 700)),
+        Text('$_step / $total${_errors > 0 ? '   ❌ $_errors' : ''}', style: Pb.t(18, weight: 700, color: Pb.muted)),
+        const SizedBox(height: 8),
+        Expanded(child: child),
+      ]),
+    );
+  }
+
+  // Grille qui tient toujours en entier à l'écran ; side = petit côté d'une case
+  Widget _cellGrid(int cols, int n, Widget Function(int i, double side) cell) => LayoutBuilder(builder: (_, c) {
+        final rows = (n / cols).ceil();
+        final w = c.maxWidth / cols, h = c.maxHeight / rows;
+        return Column(children: [
+          for (var r = 0; r < rows; r++)
+            Expanded(
+              child: Row(children: [
+                for (var i = r * cols; i < (r + 1) * cols; i++)
+                  Expanded(child: Padding(padding: const EdgeInsets.all(4), child: i < n ? cell(i, (w < h ? w : h) - 8) : null)),
+              ]),
+            ),
+        ]);
+      });
+
+  Widget _tile({required Color color, required VoidCallback onDown, Widget? child}) => Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (_) => onDown(),
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(18)),
+          child: child,
+        ),
+      );
 
   // 4 cases en 2 × 2 qui remplissent toujours la place (une grille fixe dépassait de
   // l'écran sur les petits téléphones)
@@ -582,4 +838,26 @@ class _RfxPlayState extends State<RfxPlay> {
       sub: '${Pb.pts(you.yi('score') ?? 0)} points au total',
     );
   }
+}
+
+/// « Pile dedans » : barre, zone verte et curseur (x et centre de 0 à 1)
+class _ZonePainter extends CustomPainter {
+  _ZonePainter(this.x, this.center);
+  final double x, center;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final p = Paint();
+    RRect bar(double a, double b, double h) =>
+        RRect.fromRectAndRadius(Rect.fromLTRB(a * s.width, (s.height - h) / 2, b * s.width, (s.height + h) / 2), const Radius.circular(10));
+    canvas.drawRRect(bar(0, 1, 50), p..color = Pb.card);
+    canvas.drawRRect(bar(center - .1, center + .1, 50), p..color = const Color(0xFF2FD36B));
+    canvas.drawRect(Rect.fromCenter(center: Offset(center * s.width, s.height / 2), width: 3, height: 50), p..color = Colors.white);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x * s.width, s.height / 2), width: 10, height: s.height), const Radius.circular(5)),
+        p..color = Pb.yellow);
+  }
+
+  @override
+  bool shouldRepaint(_ZonePainter o) => o.x != x || o.center != center;
 }

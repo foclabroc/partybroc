@@ -76,7 +76,7 @@ Ils se jouent aussi avec des **robots** (Facile ou Malin) quand il manque des jo
 | 🧠 | Quiz culture G | 613 questions dans 10 catégories |
 | 👀 | Selon vous, qui… ? | « Qui est le plus intelligent ? », « Qui ronfle le plus fort ? » : votes anonymes, thème Noël, vos propres questions (210 questions) |
 | ⏱️ | Duel fatal | Tournoi de duels à voix haute : chacun son chrono, le premier à zéro est éliminé |
-| ⚡ | Course de réflexes | 8 épreuves éclair : feu vert, taps, couleurs, cibles, flèches… |
+| ⚡ | Course de réflexes | 16 épreuves éclair : feu vert, pigeon vole, tape-taupe, cibles, jumeaux… |
 | 😂 | Réponses drôles | Compléter une phrase, puis voter pour la plus drôle (70 phrases) |
 | 💶 | Le juste prix | Le prix le plus proche d'objets du quotidien (60 objets, en photo) |
 | 💬 | Qui a dit ça ? | Réponses secrètes à des questions perso, on devine l'auteur (110 questions) |

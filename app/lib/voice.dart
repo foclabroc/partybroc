@@ -288,6 +288,14 @@ class VoiceDirector {
             'fleches': 'Flèches ! Attention aux erreurs.',
             'intrus': 'Trouvez l’intrus !',
             'chrono': 'Chrono à l’aveugle !',
+            'ordre': 'Dans l’ordre ! De 1 à 12.',
+            'bulles': 'Éclatez les ballons ! Attention aux cactus.',
+            'jumeaux': 'Trouvez les jumeaux !',
+            'pigeon': 'Pigeon vole !',
+            'contraire': 'Flèches à l’envers ! Touchez la direction opposée.',
+            'taupes': 'Tape-taupe ! Attention aux bombes.',
+            'pareil': 'Stop aux pareils ! Tapez quand les deux sont identiques.',
+            'zone': 'Pile dedans ! Arrêtez le curseur au milieu du vert.',
           };
           final t = names[s('type')];
           if (t == null) return null;
