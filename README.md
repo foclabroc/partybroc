@@ -2,7 +2,7 @@
 
 Jeux de soirée à la maison : **la TV affiche, les téléphones jouent**.
 
-La TV ouvre un salon et affiche un QR code. Chaque invité le scanne avec son téléphone, choisit un pseudo et une photo (selfie, galerie ou emoji), et joue. Jusqu'à 15 joueurs, 33 jeux, rien à installer : tout marche dans le navigateur. Pour plus de confort, il existe aussi une appli Android pour la TV et une pour les téléphones.
+La TV ouvre un salon et affiche un QR code. Chaque invité le scanne avec son téléphone, choisit un pseudo et une photo (selfie, galerie ou emoji), et joue. Jusqu'à 15 joueurs, 34 jeux, rien à installer : tout marche dans le navigateur. Pour plus de confort, il existe aussi une appli Android pour la TV et une pour les téléphones.
 
 ![Le salon : la TV (à gauche) et le téléphone de l'hôte (à droite)](docs/captures/salon.jpg)
 
@@ -10,7 +10,7 @@ La TV ouvre un salon et affiche un QR code. Chaque invité le scanne avec son t�
 
 - [Comment se passe une soirée](#comment-se-passe-une-soirée)
 - [Captures d'écran](#captures-décran)
-- [Les 33 jeux](#les-33-jeux)
+- [Les 34 jeux](#les-34-jeux)
 - [Fonctions](#fonctions)
 - [Installation](#installation)
 - [Fonctionnement technique](#fonctionnement-technique)
@@ -44,7 +44,7 @@ Chaque image montre l'écran de la TV (à gauche) et un téléphone de joueur (�
 | **Jeu de l'oie** : oies, pont, puits, prison… et des cases Défi avec une question | |
 | ![Jeu de l'oie](docs/captures/oie.jpg) | |
 
-## Les 33 jeux
+## Les 34 jeux
 
 Le choix des jeux est rangé en deux onglets.
 
@@ -66,7 +66,7 @@ Ils se jouent aussi avec des **robots** (Facile ou Malin) quand il manque des jo
 | 🂫 | Le Pouilleux (Mistigri) | Faire des paires et ne pas finir avec le valet de pique |
 | 💩 | Le tas de merde | Jeu de rapidité : un carré, et tout le monde tape |
 
-### 🎉 Jeux fun (21)
+### 🎉 Jeux fun (23)
 
 | | Jeu | En bref |
 |---|---|---|
@@ -92,6 +92,7 @@ Ils se jouent aussi avec des **robots** (Facile ou Malin) quand il manque des jo
 | 🧠 | Bataille de méninges | 60 épreuves dans 7 catégories, chacun à son rythme, le cerveau le plus lourd gagne |
 | 🤥 | Vrai ou Bluff | Une anecdote vraie ou inventée ? Le téléphone dit en secret s'il faut bluffer |
 | 🔢 | Chiffres et lettres | Le mot le plus long et le compte est bon, comme à la télé |
+| ✍️ | D'un seul trait | Retracer une figure au doigt sans repasser deux fois sur le même trait (16 figures) |
 
 Tous les contenus sont **tout public** (pas de questions osées, musiques à paroles explicites écartées, films classés tout public).
 

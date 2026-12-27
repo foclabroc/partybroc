@@ -43,6 +43,7 @@ import '../games/chiffres_ui.dart';
 import '../games/quidenous_ui.dart';
 import '../games/quiz_play.dart';
 import '../games/reflexes_ui.dart';
+import '../games/trait_ui.dart';
 import '../games/quiz_state.dart';
 import '../games/tv_game.dart';
 import '../live_feed.dart';
@@ -628,6 +629,8 @@ class _PlayScreenState extends State<PlayScreen> {
         return BlfPlay(room: room, live: live!, you: _you, myPid: _myPid, isHost: host, send: _sock.send);
       case 'chiffres':
         return CelPlay(room: room, live: live!, you: _you, myPid: _myPid, isHost: host, send: _sock.send);
+      case 'trait':
+        return TrtPlay(room: room, live: live!, you: _you, isHost: host, send: _sock.send);
       case 'loto':
         return LotoPlay(room: room, live: live!, you: _you, myPid: _myPid, isHost: host, send: _sock.send);
     }

@@ -261,6 +261,12 @@ class VoiceDirector {
         if (phase == 'draw' && (live['letters'] as List? ?? const []).isEmpty) return '${name(live['drawer'])} fait le tirage !';
         if (phase == 'think' && live['kind'] == 'C') return 'Le compte est bon : ${live['target']} !';
         if (phase == 'think' && live['kind'] == 'L') return 'Le mot le plus long, c’est parti !';
+      case 'trait':
+        if (phase == 'ask') return '${s('name')} ! D’un seul trait !';
+        if (phase == 'reveal') {
+          final d = (live['done'] as List? ?? const []).cast<Map>();
+          return d.isEmpty ? 'Personne n’a trouvé ! Voici la solution.' : '${name(d.first['pid'])} a été le plus rapide !';
+        }
       case 'calcul':
         if (phase == 'ask') return '${s('expr')} ?';
         if (phase == 'reveal') return 'Résultat : ${live['value']}';

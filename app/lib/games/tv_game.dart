@@ -35,6 +35,7 @@ import 'quidenous_ui.dart';
 import 'quiz_state.dart';
 import 'quiz_tv.dart';
 import 'reflexes_ui.dart';
+import 'trait_ui.dart';
 
 /// Ce que montre l'écran TV pendant une partie (toile 1920×1080).
 /// Servi aussi aux téléphones des joueurs à distance, en petit.
@@ -74,6 +75,7 @@ Widget tvGameView(RoomView room) {
     'loto' => LotoTv(room: room, live: live),
     'bluff' => BlfTv(room: room, live: live),
     'chiffres' => CelTv(room: room, live: live),
+    'trait' => TrtTv(room: room, live: live),
     _ => const SizedBox.shrink(),
   };
 }

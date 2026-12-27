@@ -34,6 +34,7 @@ import { CineGame, CINE, CINE_CHOICES, CINE_HINTS } from './cine.js';
 import { MeningesGame, MNG } from './meninges.js';
 import { BluffGame, BLF } from './bluff.js';
 import { ChiffresGame, CEL } from './chiffres.js';
+import { TraitGame, TRT } from './trait.js';
 
 export const GAMES = [
   { id: 'dessin',    title: 'Dessin à deviner', emoji: '🎨', min: 3, cat: 'fun', ready: true, impl: DessinGame,
@@ -141,6 +142,9 @@ export const GAMES = [
       rounds: { label: 'Nombre', values: CEL.rounds, def: CEL.defaultRounds },
       temps: { label: 'Temps', values: CEL.times, def: CEL.defaultTime },
     } },
+  { id: 'trait',     title: 'D’un seul trait',  emoji: '✍️', min: 1, cat: 'fun', ready: true, impl: TraitGame,
+    pitch: 'Retrace la figure au doigt, sans repasser deux fois sur le même trait !',
+    options: { rounds: { label: 'Figures', values: TRT.rounds, def: TRT.defaultRounds } } },
   { id: 'pioche',    title: 'Broc-Pioche', aka: 'Uno',      emoji: '🃏', min: 2, cat: 'societe', ready: true, bots: true, impl: PiocheGame,
     pitch: 'Pose la même couleur ou le même symbole, vide ta main le premier !',
     options: { cards: { label: 'Cartes en main', values: PCH.hands, def: PCH.defaultHand } } },

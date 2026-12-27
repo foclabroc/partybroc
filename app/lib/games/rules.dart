@@ -256,6 +256,26 @@ const gameRules = <String, (String, List<(String, List<String>)>)>{
       ('Points', ['300 par duel gagné, 700 de plus pour le vainqueur du tournoi, 100 par bon pari.']),
     ],
   ),
+  'trait': (
+    '✍️ D’un seul trait',
+    [
+      ('But', ['Retracer toute la figure le plus vite possible, en passant une seule fois sur chaque trait.']),
+      ('Jouer', [
+        'Tout le monde a la même figure et 60 secondes.',
+        'Pose ton doigt sur un point, puis glisse de point en point en suivant les traits.',
+        'On peut repasser par un point, jamais sur un trait déjà pris.',
+        'Tu peux lever le doigt et reprendre là où tu en étais.',
+      ]),
+      ('Bloqué ?', [
+        'Reviens sur le point d’avant, ou touche « Annuler », pour effacer le dernier trait. « Recommencer » efface tout.',
+        'Astuce : le point de départ compte. Commence par un point d’où part un nombre impair de traits, s’il y en a.',
+      ]),
+      ('Points', [
+        'Figure finie : 500 points, plus jusqu’à 500 selon ta rapidité.',
+        'Pas finie : jusqu’à 200 points selon ta meilleure avancée.',
+      ]),
+    ],
+  ),
   'duel': (
     '✏️ Duel de dessin',
     [
