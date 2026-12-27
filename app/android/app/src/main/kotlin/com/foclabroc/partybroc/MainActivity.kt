@@ -16,8 +16,8 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // La TV (et le téléphone du joueur) ne doit pas se mettre en veille pendant une partie
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // La TV ne se met jamais en veille ; le téléphone, seulement dans un salon (« awake », plus bas)
+        if (packageName == "com.foclabroc.partybroc") window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // PartyBroc TV : écran en 1920 × 1080 (l'appli est dessinée pour cette taille ; en 4K, la
         // TV devait dessiner 4 fois plus de points à chaque image)
         if (packageName == "com.foclabroc.partybroc") prefer1080()
@@ -95,6 +95,19 @@ class MainActivity : FlutterActivity() {
                             .putExtra(Intent.EXTRA_SUBJECT, call.argument<String>("title") ?: "PartyBroc")
                             .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text") ?: "")
                         result.success(tryStart(Intent.createChooser(send, "Inviter des joueurs")))
+                    }
+                    // Batterie : écran gardé allumé dans un salon, luminosité au plus bas pendant la veille
+                    "awake" -> {
+                        if (call.argument<Boolean>("on") == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        result.success(true)
+                    }
+                    "dim" -> {
+                        window.attributes = window.attributes.also {
+                            it.screenBrightness = if (call.argument<Boolean>("on") == true) 0.01f
+                                else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                        }
+                        result.success(true)
                     }
                     "open" -> result.success(tryStart(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url")!!))))
                     else -> result.notImplemented()

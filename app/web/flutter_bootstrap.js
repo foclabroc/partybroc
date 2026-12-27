@@ -100,18 +100,21 @@
       el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
     };
     document.addEventListener('pointerup', goFull, true);
-    // Écran qui ne s'éteint pas pendant qu'on joue (repris au retour sur la page)
+    // Écran qui ne s'éteint pas dans un salon (repris au retour sur la page) ; l'appli le demande
+    // avec pbAwake. Sur le formulaire, le téléphone se met en veille normalement.
     let lock = null;
+    let awake = false;
     const wake = async () => {
-      if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || lock) return;
+      if (!awake || !('wakeLock' in navigator) || document.visibilityState !== 'visible' || lock) return;
       try {
         lock = await navigator.wakeLock.request('screen');
         lock.addEventListener('release', () => { lock = null; });
+        if (!awake) lock.release();
       } catch (e) { lock = null; }
     };
     document.addEventListener('pointerup', wake, true);
     document.addEventListener('visibilitychange', wake);
-    wake();
+    window.pbAwake = (on) => { awake = on; if (on) wake(); else if (lock) lock.release(); };
   }
   // Ajouter à l'écran d'accueil : Android propose une vraie installation (on garde la
   // demande pour le bouton de l'appli) ; iPhone : il faut passer par le menu Partager.

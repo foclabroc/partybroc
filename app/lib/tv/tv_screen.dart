@@ -12,6 +12,7 @@ import '../games/draw_board.dart';
 import '../games/rules.dart';
 import '../games/tv_game.dart';
 import '../live_feed.dart';
+import '../widgets/countdown.dart';
 import '../models.dart';
 import '../music.dart';
 import '../sfx.dart';
@@ -52,6 +53,7 @@ class _TvScreenState extends State<TvScreen> {
   @override
   void initState() {
     super.initState();
+    Countdown.smooth = true;
     // Bouton Accueil de la télécommande : la musique s'arrête, elle reprend au retour
     _life = AppLifecycleListener(
       onHide: () {

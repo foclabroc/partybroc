@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -5,8 +7,12 @@ import '../theme.dart';
 
 /// Compte à rebours calé sur le serveur : il envoie « il reste X ms »,
 /// on en déduit une échéance locale et on anime jusqu'à zéro.
+/// TV ([smooth]) : à chaque image. Téléphone : 4 à 10 fois par seconde seulement. Avant, un chrono
+/// affiché faisait redessiner l'écran 60 à 120 fois par seconde et vidait la batterie.
 class Countdown extends StatefulWidget {
   const Countdown({super.key, required this.endsIn, required this.duration, required this.builder});
+
+  static bool smooth = false; // mis à vrai par l'écran TV
 
   final int endsIn; // ms restantes au moment de la réception
   final int duration; // durée totale de la phase (ms)
@@ -18,13 +24,33 @@ class Countdown extends StatefulWidget {
 
 class _CountdownState extends State<Countdown> with SingleTickerProviderStateMixin {
   late DateTime _deadline;
-  late final Ticker _ticker;
+  Ticker? _ticker;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _deadline = DateTime.now().add(Duration(milliseconds: widget.endsIn));
-    _ticker = createTicker((_) => setState(() {}))..start();
+    _run();
+  }
+
+  // S'arrête à zéro : plus rien ne bouge
+  void _tick() {
+    setState(() {});
+    if (!_deadline.isAfter(DateTime.now())) {
+      _ticker?.stop();
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  void _run() {
+    if (Countdown.smooth) {
+      _ticker ??= createTicker((_) => _tick());
+      if (!_ticker!.isActive) _ticker!.start();
+    } else {
+      _timer ??= Timer.periodic(Duration(milliseconds: (widget.duration ~/ 200).clamp(100, 250)), (_) => _tick());
+    }
   }
 
   @override
@@ -32,12 +58,16 @@ class _CountdownState extends State<Countdown> with SingleTickerProviderStateMix
     super.didUpdateWidget(old);
     // Nouvelle info du serveur : on recale seulement si l'écart est notable
     final fresh = DateTime.now().add(Duration(milliseconds: widget.endsIn));
-    if (fresh.difference(_deadline).inMilliseconds.abs() > 400) _deadline = fresh;
+    if (fresh.difference(_deadline).inMilliseconds.abs() > 400) {
+      _deadline = fresh;
+      _run();
+    }
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _ticker?.dispose();
+    _timer?.cancel();
     super.dispose();
   }
 
@@ -45,7 +75,7 @@ class _CountdownState extends State<Countdown> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     final left = _deadline.difference(DateTime.now()).inMilliseconds.clamp(0, widget.duration);
     final frac = widget.duration == 0 ? 0.0 : left / widget.duration;
-    // RepaintBoundary : seul le chrono est redessiné 60 fois par seconde, pas tout l'écran
+    // RepaintBoundary : seul le chrono est redessiné, pas tout l'écran
     return RepaintBoundary(child: widget.builder(context, frac, (left / 1000).ceil()));
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -58,6 +59,7 @@ import '../app_mode.dart';
 import 'app_update.dart';
 import 'home_icon/home_icon.dart';
 import 'invite/invite.dart';
+import 'power/power.dart';
 import 'profile.dart';
 import 'scan_screen.dart';
 
@@ -108,6 +110,8 @@ class _PlayScreenState extends State<PlayScreen> {
     _sub = _sock.messages.listen(_onMessage);
     DrawBoard.syncAll = () => _sock.send({'t': 'game_msg', 'm': {'t': 'drw_sync'}});
     _life = AppLifecycleListener(onResume: _sock.kick);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onTouch);
+    _touched();
     _nearbyTimer = Timer.periodic(const Duration(seconds: 4), (_) => _askNearby());
     _init();
   }
@@ -128,6 +132,45 @@ class _PlayScreenState extends State<PlayScreen> {
     if (_code.text.isEmpty && _sCode != null) _code.text = _sCode!;
     setState(() => _step = canResume ? _Step.joining : _Step.form);
     _sock.connect();
+  }
+
+  // ---- Batterie ----
+  // Écran gardé allumé seulement dans un salon. Au salon, sans y toucher pendant une minute :
+  // écran noir (et luminosité au minimum dans l'appli Android). On ne laisse pas le téléphone
+  // s'éteindre : il serait déconnecté et perdrait sa place au bout de 3 minutes. L'écran revient
+  // d'un appui, ou tout seul quand un jeu commence.
+  static const _restAfter = Duration(minutes: 1);
+  Timer? _restTimer;
+  bool _rest = false;
+  bool? _awake, _dim;
+
+  bool get _canRest => _step == _Step.lobby && _room != null && _room!.live == null && _room!.soiree == null;
+
+  void _onTouch(PointerEvent e) {
+    if (e is PointerDownEvent || e is PointerUpEvent) _touched();
+  }
+
+  void _touched() {
+    _restTimer?.cancel();
+    _restTimer = Timer(_restAfter, () {
+      if (!mounted) return;
+      // Une feuille ou une page est ouverte par-dessus (choix du jeu, profil…) : plus tard
+      if (_canRest && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        setState(() => _rest = true);
+      } else {
+        _touched();
+      }
+    });
+  }
+
+  void _syncPower() {
+    if (_rest && !_canRest) {
+      _rest = false;
+      _touched();
+    }
+    final awake = _step == _Step.lobby || _step == _Step.joining;
+    if (awake != _awake) keepAwake(_awake = awake);
+    if (_rest != (_dim ?? false)) dimScreen(_dim = _rest);
   }
 
   void _askNearby() {
@@ -348,6 +391,10 @@ class _PlayScreenState extends State<PlayScreen> {
     _sock.dispose();
     _code.dispose();
     _pw.dispose();
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onTouch);
+    _restTimer?.cancel();
+    keepAwake(false);
+    if (_rest) dimScreen(false);
     super.dispose();
   }
 
@@ -366,6 +413,7 @@ class _PlayScreenState extends State<PlayScreen> {
   @override
   Widget build(BuildContext context) {
     final light = _light;
+    _syncPower();
     return Scaffold(
       backgroundColor: light ? Lt.bg : Pb.bg,
       body: Stack(children: [
@@ -390,6 +438,7 @@ class _PlayScreenState extends State<PlayScreen> {
             ),
           ),
         ),
+        if (_rest) Positioned.fill(child: _RestScreen(onWake: () => setState(() => _rest = false))),
       ]),
     );
   }
@@ -1631,4 +1680,30 @@ class _NearbyRooms extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Veille au salon : écran noir (presque rien à éclairer sur un écran OLED), un appui réveille
+class _RestScreen extends StatelessWidget {
+  const _RestScreen({required this.onWake});
+  final VoidCallback onWake;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onWake,
+        child: ColoredBox(
+          color: Colors.black,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('Touche l’écran pour revenir', textAlign: TextAlign.center, style: Pb.t(22, weight: 600, color: const Color(0xFF8F7FC9))),
+                const SizedBox(height: 10),
+                Text('Veille pour économiser la batterie. Tu es toujours dans le salon : l’écran revient tout seul quand un jeu commence.',
+                    textAlign: TextAlign.center, style: Pb.t(16, color: const Color(0xFF6A5C99))),
+              ]),
+            ),
+          ),
+        ),
+      );
 }

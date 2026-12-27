@@ -446,7 +446,7 @@ class _ChvBoardViewState extends State<ChvBoardView> with SingleTickerProviderSt
   final _shown = <String, int>{};
   final _busy = <String>{};
   int _seq = 0, _token = 0;
-  late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+  late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   Map<String, int> _positions() => {
         for (final (t, team) in _teams(widget.live).indexed)
@@ -544,6 +544,12 @@ class _ChvBoardViewState extends State<ChvBoardView> with SingleTickerProviderSt
         where[k] = o;
         (spots['${o.dx.round()},${o.dy.round()}'] ??= []).add(k);
       }
+    }
+    // L'anneau ne bat que quand il y a un cheval à choisir (sinon : aucune animation, batterie)
+    if (picks.isEmpty) {
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
     }
     final pieces = <Widget>[];
     final order = where.keys.toList()..sort((a, b) => (a.startsWith('$cur-') ? 1 : 0) - (b.startsWith('$cur-') ? 1 : 0));
