@@ -7,6 +7,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/countdown.dart';
+import '../widgets/eager_pan.dart';
 import 'common_ui.dart';
 
 /// Une figure : points dans un carré 0-100, traits = paires de points
@@ -354,8 +355,8 @@ class _TrtPadState extends State<_TrtPad> {
                 _side = c.maxWidth;
                 return RawGestureDetector(
                   gestures: {
-                    _EagerPan: GestureRecognizerFactoryWithHandlers<_EagerPan>(
-                      () => _EagerPan(),
+                    EagerPan: GestureRecognizerFactoryWithHandlers<EagerPan>(
+                      () => EagerPan(),
                       (r) => r
                         ..dragStartBehavior = DragStartBehavior.down
                         ..onStart = ((d) => _start(d.localPosition))
@@ -391,13 +392,4 @@ class _TrtPadState extends State<_TrtPad> {
         icon: Icon(icon, size: 22),
         label: FittedBox(fit: BoxFit.scaleDown, child: Text(text, style: Pb.t(18, weight: 600, color: onTap == null ? Pb.muted.withValues(alpha: .5) : Pb.text))),
       );
-}
-
-// Glisser qui gagne dès l'appui contre le défilement de la page (comme au Dessin)
-class _EagerPan extends PanGestureRecognizer {
-  @override
-  void addAllowedPointer(PointerDownEvent event) {
-    super.addAllowedPointer(event);
-    resolvePointer(event.pointer, GestureDisposition.accepted);
-  }
 }

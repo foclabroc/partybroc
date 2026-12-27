@@ -302,6 +302,16 @@ class VoiceDirector {
             'taupes': 'Tape-taupe ! Attention aux bombes.',
             'pareil': 'Stop aux pareils ! Tapez quand les deux sont identiques.',
             'zone': 'Pile dedans ! Arrêtez le curseur au milieu du vert.',
+            'soleil': 'Un, deux, trois, soleil !',
+            'feinte': 'Le faux départ ! Seulement sur le vert.',
+            'son': 'Au son ! Attendez la clochette.',
+            'meche': 'La mèche ! Lâchez avant le boum.',
+            'attrape': 'Attrape-le ! Avant le sol.',
+            'mouche': 'Le moustique ! Écrasez-le trois fois.',
+            'coffre': 'Le coffre ! Trois crans de suite.',
+            'tranche': 'Tranchez les fruits ! Pas les bombes.',
+            'fil': 'Le fil ! Sans toucher les bords.',
+            'jacques': 'Jacques a dit !',
           };
           final t = names[s('type')];
           if (t == null) return null;

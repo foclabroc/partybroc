@@ -106,10 +106,10 @@ try {
     const { tv, ps } = await setup(['Ana', 'Ben', 'Cléo']);
     const [a, b, c] = ps;
     a.send({ t: 'select_game', game: 'reflexes' });
-    a.send({ t: 'game_option', key: 'trials', value: 16 });
+    a.send({ t: 'game_option', key: 'trials', value: 26 });
     a.send({ t: 'start_game' });
     const seen = new Set();
-    for (let k = 0; k < 16; k++) {
+    for (let k = 0; k < 26; k++) {
       let g = (await live(tv, (g) => g.id === 'reflexes' && g.index === k && g.phase === 'ready', 6000)).room.game;
       seen.add(g.type);
       if (g.type === 'feu') {
@@ -228,11 +228,63 @@ try {
         g = (await live(tv, (g) => g.index === k && g.phase === 'result', 3000)).room.game;
         assert.deepEqual(g.order.map((o) => o.pid), [a.pid, b.pid]);
         assert.ok(g.order[0].rt < 15);
+      } else if (g.type === 'soleil') {
+        assert.ok(!('stops' in g), 'arrêts cachés avant le départ');
+        g = (await live(tv, (g) => g.index === k && g.phase === 'go')).room.game;
+        g.stops.forEach(([x, y], i) => assert.ok(y > x && (!i || x > g.stops[i - 1][1])));
+        gm(b, { t: 'rfx', k, n: 100, rt: 1 }); // impossible si tôt : plafonné
+        gm(c, { t: 'rfx', k, n: 60, rt: 100 });
+        g = (await live(tv, (g) => g.index === k && g.taps?.[b.pid] > 0)).room.game;
+        assert.ok(g.taps[b.pid] < 100, 'avancée plafonnée par le temps');
+        gm(c, { t: 'rfx', k, n: 0, rt: 200 }); // pris : retour à zéro
+        await sleep(500);
+        gm(b, { t: 'rfx', k, n: 100, rt: 620 }); gm(a, { t: 'rfx', k, n: 100, rt: 600 }); gm(b, { t: 'rfx', k, n: 3, rt: 700 }); // arrivé = fini
+        g = (await live(tv, (g) => g.index === k && g.phase === 'result', 4000)).room.game;
+        assert.deepEqual(g.order.map((o) => [o.pid, o.n]), [[a.pid, 100], [b.pid, 100]]);
+      } else if (g.type === 'feinte' || g.type === 'son') {
+        const key = g.type === 'son' ? 'sounds' : 'lights';
+        assert.ok(!(key in g), 'signal caché avant le départ');
+        g = (await live(tv, (g) => g.index === k && g.phase === 'go')).room.game;
+        const at = g[key].at(-1)[0];
+        assert.equal(g[key].at(-1)[1], g.type === 'son' ? 'clochette' : 9);
+        assert.ok(g[key].length >= 2 && g[key].slice(0, -1).every(([ms, x]) => ms < at && x !== g[key].at(-1)[1]));
+        gm(c, { t: 'rfx', k, rt: 5 });
+        await sleep(at + 60);
+        gm(a, { t: 'rfx', k, rt: at + 250 }); gm(b, { t: 'rfx', k, rt: at + 150 });
+        g = (await live(tv, (g) => g.index === k && g.phase === 'result')).room.game;
+        assert.deepEqual(g.falseStart, [c.pid]);
+        assert.deepEqual(g.order.map((o) => [o.pid, o.rt]), [[b.pid, 150], [a.pid, 250]]);
+      } else if (g.type === 'meche') {
+        g = (await live(tv, (g) => g.index === k && g.phase === 'go')).room.game;
+        gm(a, { t: 'rfx', k, rt: g.at - 200 }); gm(b, { t: 'rfx', k, rt: g.at - 20 }); gm(c, { t: 'rfx', k, rt: g.at + 1 });
+        g = (await live(tv, (g) => g.index === k && g.phase === 'result')).room.game;
+        assert.deepEqual(g.falseStart, [c.pid], 'explosé');
+        assert.deepEqual(g.order.map((o) => [o.pid, o.rt]), [[b.pid, 20], [a.pid, 200]]);
+      } else if (['attrape', 'tranche', 'jacques'].includes(g.type)) {
+        const [key, len, max] = { attrape: ['drops', 6, 6], tranche: ['items', 16, 12], jacques: ['orders', 8, 8] }[g.type];
+        assert.ok(!(key in g));
+        g = (await live(tv, (g) => g.index === k && g.phase === 'go')).room.game;
+        assert.equal(g[key].length, len);
+        if (g.type === 'tranche') assert.equal(g.items.filter((x) => x[3]).length, 12);
+        if (g.type === 'jacques') { assert.equal(g.orders.filter((x) => x[0]).length, 5); assert.deepEqual(g.orders.filter((x) => x[1] === 'rien').map((x) => x[0]), [1]); }
+        gm(a, { t: 'rfx', k, n: 3, rt: 2000 }); gm(b, { t: 'rfx', k, n: 99, rt: 1 }); gm(c, { t: 'rfx', k, n: 3, rt: 1500 });
+        g = (await live(tv, (g) => g.index === k && g.phase === 'result', 4000)).room.game;
+        assert.deepEqual(g.order.map((o) => [o.pid, o.n]), [[b.pid, max], [c.pid, 3], [a.pid, 3]]);
+      } else if (['mouche', 'coffre', 'fil'].includes(g.type)) {
+        const [key, len, steps] = { mouche: ['flies', 3, 3], coffre: ['notches', 3, 3], fil: ['pts', 7, 10] }[g.type];
+        assert.ok(!(key in g));
+        g = (await live(tv, (g) => g.index === k && g.phase === 'go')).room.game;
+        assert.equal(g[key].length, len);
+        gm(a, { t: 'rfx', k, rt: 10, e: 1 }); gm(b, { t: 'rfx', k, rt: 10 });
+        gm(c, { t: 'rfx', k, rt: 10, e: 2 });
+        g = (await live(tv, (g) => g.index === k && g.phase === 'result')).room.game;
+        assert.deepEqual(g.order.map((o) => o.pid), [b.pid, a.pid, c.pid]);
+        assert.equal(g.order[0].rt, steps * 80);
       } else assert.fail(g.type);
     }
-    assert.equal(seen.size, 16, 'les 16 épreuves');
+    assert.equal(seen.size, 26, 'les 26 épreuves');
     await live(tv, (g) => g.phase === 'podium', 4000);
-    step('Course de réflexes : feu vert (faux départ, temps bornés), taps plafonnés, couleur de l’encre, compte des emojis, cibles, flèches (pénalités), intrus, chrono à l’aveugle, ordre, ballons, jumeaux, pigeon vole, flèches à l’envers, taupes, pareils, zone : 16 épreuves différentes');
+    step('Course de réflexes : feu vert (faux départ, temps bornés), taps plafonnés, couleur de l’encre, compte des emojis, cibles, flèches (pénalités), intrus, chrono à l’aveugle, ordre, ballons, jumeaux, pigeon vole, flèches à l’envers, taupes, pareils, zone, 1 2 3 soleil, feinte, son, mèche, attrape, mouche, coffre, tranche, fil, Jacques a dit : 26 épreuves différentes');
     for (const x of [tv, ...ps]) x.close();
   }
 

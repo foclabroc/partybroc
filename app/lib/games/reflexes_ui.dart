@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/avatar.dart';
 import '../widgets/countdown.dart';
 import 'common_ui.dart';
+import 'reflexes_plus.dart';
 
 /// Couleurs de l'épreuve « bonne couleur » (même ordre que le serveur)
 const rfxColors = <Color>[Color(0xFFFF3B3B), Color(0xFF3B82FF), Color(0xFFFFD23F), Color(0xFF2FD36B)];
@@ -30,7 +31,24 @@ const _info = {
   'taupes': ('🔨', 'Tape-taupe', 'Tape les taupes qui sortent, mais pas les bombes : une bombe = une taupe en moins !'),
   'pareil': ('✋', 'Stop aux pareils', 'Deux emojis défilent : tape dès qu’ils sont IDENTIQUES. Trop tôt = faux départ !'),
   'zone': ('📍', 'Pile dedans', 'Le curseur va et vient : arrête-le au plus près du milieu de la zone verte !'),
+  'soleil': ('☀️', '1, 2, 3, soleil', 'Garde le doigt appuyé pour avancer, lâche à « SOLEIL ! ». Pris en train de bouger = retour au départ !'),
+  'feinte': ('🚥', 'Le faux départ', 'Orange, bleu, rose… Ne tape QUE sur le vert ! Trop tôt = faux départ.'),
+  'son': ('🔔', 'Au son', 'Tape dès que la TV joue la CLOCHETTE. Attention aux autres bruits !'),
+  'meche': ('💣', 'La mèche', 'Garde le doigt sur la bombe et lâche le plus tard possible… avant le BOUM !'),
+  'attrape': ('🎁', 'Attrape-le', '6 objets tombent à toute vitesse : touche-les avant le sol !'),
+  'mouche': ('🦟', 'Le moustique', 'Il n’arrête pas de bouger : écrase-le 3 fois !'),
+  'coffre': ('🔐', 'Le coffre', 'Tape quand l’aiguille passe sur le cran jaune, 3 fois de suite. Raté = on recommence !'),
+  'tranche': ('🍉', 'Tranche', 'Glisse le doigt pour couper les fruits, mais pas les bombes : une bombe = un fruit en moins !'),
+  'fil': ('〰️', 'Le fil', 'Suis le chemin du doigt sans toucher les bords. Sorti = retour au départ !'),
+  'jacques': ('🙋', 'Jacques a dit', 'Obéis seulement si Jacques l’a dit. Sinon, ne touche à rien !'),
 };
+
+// Épreuves à compteur (la TV montre la course) ; attentes : la TV ne montre pas le temps qui reste
+const _counted = {'taps', 'taupes', 'soleil', 'attrape', 'tranche', 'jacques'};
+const _hush = {'feu', 'pareil', 'feinte', 'son', 'meche'};
+
+// Trop tôt, ou explosé pour la mèche
+String _falseLabel(String type) => type == 'meche' ? '💥 Explosés' : '🚫 Faux départ';
 
 const _arrows = ['⬅️', '➡️', '⬆️', '⬇️'];
 const _arrowIcons = [Icons.arrow_back_rounded, Icons.arrow_forward_rounded, Icons.arrow_upward_rounded, Icons.arrow_downward_rounded];
@@ -40,6 +58,11 @@ String _sec(num ms, [int digits = 3]) => '${(ms / 1000).toStringAsFixed(digits).
 String _metric(Map<String, dynamic> o, String type) => switch (type) {
       'taps' => '${o['n']} taps',
       'taupes' => '${o['n']} taupe${(o['n'] as num) > 1 ? 's' : ''}',
+      'soleil' => (o['n'] as num) >= 100 ? _sec(o['rt'] as num) : '${o['n']} % du chemin',
+      'attrape' => '${o['n']} attrapé${(o['n'] as num) > 1 ? 's' : ''}',
+      'tranche' => '${o['n']} fruit${(o['n'] as num) > 1 ? 's' : ''}',
+      'jacques' => '${o['n']} / 8',
+      'meche' => 'à ${_sec(o['rt'] as num, 2)} du boum',
       'zone' => (o['rt'] as num) == 0 ? 'Pile au milieu !' : 'à ${((o['rt'] as num) / 10).toStringAsFixed(1).replaceAll('.', ',')} % du milieu',
       'chrono' => '${_sec(o['stopped'] as num? ?? 0, 2)} (écart ${_sec(o['rt'] as num, 2)})',
       'fleches' || 'contraire' || 'ordre' || 'bulles' || 'jumeaux' || 'pigeon' => '${_sec(o['rt'] as num)}${(o['e'] as num? ?? 0) > 0 ? ' (${o['e']} erreur${(o['e'] as num) > 1 ? 's' : ''})' : ''}',
@@ -105,8 +128,16 @@ class RfxTv extends StatelessWidget {
           ),
           child: Text(go ? 'TAPEZ !' : 'Attendez…', style: Pb.t(110, weight: 700, color: Colors.white)),
         );
-      case 'taps' || 'taupes':
+      case 'taps' || 'taupes' || 'attrape' || 'tranche':
         center = _race();
+      case 'soleil' || 'jacques':
+        center = Column(children: [
+          RfxPlusTv(key: ValueKey('plus-${live.i('index')}'), live: live),
+          const SizedBox(height: 24),
+          Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: 1760, child: _race())))),
+        ]);
+      case 'feinte' || 'son' || 'meche':
+        center = FittedBox(fit: BoxFit.scaleDown, child: RfxPlusTv(key: ValueKey('plus-${live.i('index')}'), live: live));
       case 'couleur':
         final word = live.i('word', -1), ink = live.i('ink', -1);
         center = word < 0
@@ -114,7 +145,7 @@ class RfxTv extends StatelessWidget {
             : Text(rfxNames[word], style: Pb.t(300, weight: 700, color: rfxColors[ink]));
       case 'compte':
         center = live.phase == 'show' ? _emojiGrid(live.s('emoji') ?? '⭐', _cells()) : _countAsk();
-      case 'cible' || 'fleches' || 'intrus' || 'ordre' || 'bulles' || 'jumeaux' || 'pigeon' || 'contraire' || 'pareil' || 'zone':
+      case 'cible' || 'fleches' || 'intrus' || 'ordre' || 'bulles' || 'jumeaux' || 'pigeon' || 'contraire' || 'pareil' || 'zone' || 'mouche' || 'coffre' || 'fil':
         center = Column(mainAxisSize: MainAxisSize.min, children: [
           Text(_info[type]!.$1, style: const TextStyle(fontSize: 200)),
           Text('Sur ton téléphone, vite !', style: Pb.t(80, weight: 700)),
@@ -134,10 +165,10 @@ class RfxTv extends StatelessWidget {
         Row(children: [
           Text('${_info[type]?.$1 ?? ''}  ${_info[type]?.$2 ?? ''}', style: Pb.t(44, weight: 700)),
           const Spacer(),
-          if (live.phase == 'go' && type != 'feu') TimeCircle(endsIn: live.endsIn, duration: live.duration, size: 100),
+          if (live.phase == 'go' && !_hush.contains(type)) TimeCircle(endsIn: live.endsIn, duration: live.duration, size: 100),
         ]),
         Expanded(child: Center(child: center)),
-        if (type != 'taps' && type != 'taupes') SizedBox(height: 90, child: TvWhoDone(room: room, done: done, label: 'ont joué')),
+        if (!_counted.contains(type)) SizedBox(height: 90, child: TvWhoDone(room: room, done: done, label: 'ont joué')),
       ]),
     );
   }
@@ -169,7 +200,8 @@ class RfxTv extends StatelessWidget {
   Widget _race() {
     final taps = {for (final e in ((live['taps'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt()};
     final players = room.players.where((p) => p.connected).toList();
-    final best = [1, ...taps.values].reduce((a, b) => a > b ? a : b);
+    // 1, 2, 3, soleil : l'arrivée est à 100 % ; sinon, le meilleur est au bout
+    final best = type == 'soleil' ? 100 : [1, ...taps.values].reduce((a, b) => a > b ? a : b);
     // jusqu'à 15 lignes : plus serrées au-delà de 8 joueurs
     final big = players.length <= 8;
     final av = big ? 74.0 : (players.length > 12 ? 44.0 : 54.0);
@@ -194,7 +226,7 @@ class RfxTv extends StatelessWidget {
                 },
               ),
             ),
-            SizedBox(width: 140, child: Text('${taps[p.pid] ?? 0}', textAlign: TextAlign.right, style: Pb.t(big ? 48 : 34, weight: 700))),
+            SizedBox(width: 140, child: Text(type == 'soleil' && (taps[p.pid] ?? 0) >= 100 ? '🏁' : '${taps[p.pid] ?? 0}', textAlign: TextAlign.right, style: Pb.t(big ? 48 : 34, weight: 700))),
           ]),
         ),
     ]);
@@ -240,7 +272,7 @@ class RfxTv extends StatelessWidget {
         ]),
         if (falses.isNotEmpty) ...[
           const SizedBox(height: 10),
-          Text('🚫 Faux départ : ${falses.map((f) => room.player(f)?.name ?? '?').join(', ')}', style: Pb.t(38, color: Pb.red)),
+          Text('${_falseLabel(type)} : ${falses.map((f) => room.player(f)?.name ?? '?').join(', ')}', style: Pb.t(38, color: Pb.red)),
         ],
       ]),
     );
@@ -326,7 +358,7 @@ class _RfxPlayState extends State<RfxPlay> {
       _watch
         ..reset()
         ..start();
-      if (type == 'taps' || type == 'taupes') {
+      if (_counted.contains(type)) {
         _tapTimer?.cancel();
         _tapTimer = Timer.periodic(const Duration(milliseconds: 200), (_) => _flushTaps());
       }
@@ -338,9 +370,9 @@ class _RfxPlayState extends State<RfxPlay> {
   }
 
   void _flushTaps() {
-    if ((type != 'taps' && type != 'taupes') || _taps == _sentTaps) return;
+    if (!_counted.contains(type) || _taps == _sentTaps) return;
     _sentTaps = _taps;
-    _msg({'n': _taps, if (type == 'taupes') 'rt': _moleMs});
+    _msg({'n': _taps, if (type != 'taps') 'rt': _moleMs});
   }
 
   void _msg(Map<String, dynamic> m) => widget.send({'t': 'game_msg', 'm': {'t': 'rfx', 'k': k, ...m}});
@@ -400,6 +432,7 @@ class _RfxPlayState extends State<RfxPlay> {
 
   Widget _play(bool done) {
     final you = widget.you;
+    if (rfxPlus.contains(type)) return _plus(done);
     switch (type) {
       case 'feu':
         if (you.yb('falseStart')) return const PhoneCenter(emoji: '🚫', title: 'Faux départ !', sub: 'Il fallait attendre le vert…', color: Pb.red);
@@ -747,6 +780,30 @@ class _RfxPlayState extends State<RfxPlay> {
     return const SizedBox.shrink();
   }
 
+  // Épreuves de reflexes_plus.dart
+  Widget _plus(bool done) {
+    final (emoji, _, _) = _info[type]!;
+    if (widget.you.yb('falseStart')) {
+      return type == 'meche'
+          ? const PhoneCenter(emoji: '💥', title: 'BOUM !', sub: 'Trop tard…', color: Pb.red)
+          : PhoneCenter(emoji: '🚫', title: 'Trop tôt !', sub: type == 'son' ? 'Ce n’était pas la clochette…' : 'Ce n’était pas vert…', color: Pb.red);
+    }
+    if (live.phase != 'go') return PhoneCenter(emoji: emoji, title: 'Prépare-toi…');
+    if (type == 'soleil' && _taps >= 100) return const PhoneCenter(emoji: '🏁', title: 'Arrivé !', sub: 'Regarde la TV');
+    if (done && !_counted.contains(type)) return PhoneCenter(emoji: emoji, title: type == 'meche' ? 'Lâché !' : 'C’est fait !', sub: 'Regarde la TV');
+    return RfxPlusPlay(
+      key: ValueKey('plus-$k'),
+      live: live,
+      answer: (rt) => _answer({'rt': rt}),
+      count: (n, rt) {
+        _taps = n;
+        _moleMs = rt;
+        if (type != 'soleil' || n >= 100 || n == 0) _flushTaps();
+        if (n >= 100) setState(() {});
+      },
+    );
+  }
+
   List<int> _ints(String key) => [for (final v in (live[key] as List?) ?? const []) (v as num).toInt()];
 
   // Épreuve à étapes : consigne, avancement, erreurs, puis le jeu
@@ -819,7 +876,7 @@ class _RfxPlayState extends State<RfxPlay> {
     final you = widget.you;
     final place = you.yi('place');
     final res = you?['result'] as Map<String, dynamic>?;
-    if (you.yb('falseStart')) return const PhoneCenter(emoji: '🚫', title: 'Faux départ !', color: Pb.red);
+    if (you.yb('falseStart')) return PhoneCenter(emoji: type == 'meche' ? '💥' : '🚫', title: type == 'meche' ? 'BOUM !' : 'Faux départ !', color: Pb.red);
     if (place == null) {
       return PhoneCenter(
         emoji: '😬',

@@ -15,13 +15,23 @@
 //   taupes  : taper les taupes qui sortent, pas les bombes (10 s, le plus de taupes gagne)
 //   pareil  : deux emojis défilent, taper dès qu'ils sont identiques (trop tôt = faux départ)
 //   zone    : un curseur va et vient, l'arrêter au plus près du centre de la zone verte
+//   soleil  : « 1, 2, 3, soleil » : garder le doigt appuyé pour avancer, lâcher à « Soleil ! » (sinon retour à zéro)
+//   feinte  : le feu passe par d'autres couleurs avant le vert (trop tôt = faux départ)
+//   son     : taper quand la TV joue la clochette, après des bruits pièges
+//   meche   : garder le doigt sur la bombe et lâcher le plus tard possible avant l'explosion
+//   attrape : 6 objets tombent un par un, les toucher avant le sol (le plus d'objets gagne)
+//   mouche  : toucher 3 fois une mouche qui vole
+//   coffre  : arrêter l'aiguille sur le cran, 3 fois de suite (raté = on recommence)
+//   tranche : couper les fruits en glissant le doigt, pas les bombes (le plus de fruits gagne)
+//   fil     : suivre un chemin étroit sans en sortir (sorti = retour au départ)
+//   jacques : « Jacques a dit » : 8 ordres, n'obéir que si Jacques l'a dit
 // Les temps de réaction sont mesurés par le téléphone (indépendant du réseau),
 // avec des garde-fous côté serveur.
 import crypto from 'node:crypto';
 import { BaseGame, fastTimings, shuffle } from './common.js';
 
 export const RFX = fastTimings({
-  trials: [4, 6, 8, 12, 16],
+  trials: [4, 6, 8, 12, 16, 26],
   defaultTrials: 6,
   introMs: 5000,
   readyMs: 4500,
@@ -47,6 +57,20 @@ export const RFX = fastTimings({
   pareilExtraMs: 2500,  // pour réagir une fois la bonne paire sortie
   zoneMs: 9000,
   zonePeriodMs: 1700,   // aller-retour du curseur
+  soleilMs: 26000,
+  soleilNeedMs: 5000,       // temps à avancer pour arriver
+  soleilGoMinMs: 1300, soleilGoMaxMs: 3200,
+  soleilStopMinMs: 1200, soleilStopMaxMs: 2200,
+  soleilGraceMs: 400,       // temps pour lâcher après « Soleil ! »
+  feinteFirstMs: 1000, feinteMinMs: 700, feinteMaxMs: 1700, feinteExtraMs: 2500,
+  sonFirstMs: 1200, sonMinMs: 1200, sonMaxMs: 2600, sonExtraMs: 4000,
+  mecheMinMs: 4000, mecheMaxMs: 7500, mecheExtraMs: 700,
+  attrapeFallMs: 950, attrapeMinMs: 1100, attrapeMaxMs: 2000,
+  moucheMs: 15000,
+  coffreMs: 20000, coffrePeriodMs: 1900,
+  trancheAirMs: 1700, trancheMinMs: 500, trancheMaxMs: 850,
+  filMs: 25000,
+  jacquesStepMs: 1900,
   chronoExtraMs: 4000,  // après le temps demandé
   arrowPenaltyMs: 1000,
   resultMs: 6000,
@@ -58,11 +82,18 @@ export const RFX = fastTimings({
 
 export const COLORS = ['rouge', 'bleu', 'jaune', 'vert'];
 const EMOJIS = ['🍕', '🐸', '⭐', '🎈', '🍩', '🦄', '⚽', '🍓', '🐱', '🎁'];
-const TYPES = ['feu', 'taps', 'couleur', 'compte', 'cible', 'fleches', 'intrus', 'chrono',
-  'ordre', 'bulles', 'jumeaux', 'pigeon', 'contraire', 'taupes', 'pareil', 'zone'];
-const MULTI = ['taps', 'taupes'];   // plusieurs envois, le plus grand nombre gagne
+export const TYPES = ['feu', 'taps', 'couleur', 'compte', 'cible', 'fleches', 'intrus', 'chrono',
+  'ordre', 'bulles', 'jumeaux', 'pigeon', 'contraire', 'taupes', 'pareil', 'zone',
+  'soleil', 'feinte', 'son', 'meche', 'attrape', 'mouche', 'coffre', 'tranche', 'fil', 'jacques'];
+const MULTI = ['taps', 'taupes', 'soleil', 'attrape', 'tranche', 'jacques'];   // plusieurs envois, le plus grand nombre gagne
 // Épreuves à étapes : nombre de touches au minimum (garde-fou), erreurs comptées en secondes
-const STEPS = { cible: 5, fleches: 6, contraire: 6, ordre: 12, bulles: 12, jumeaux: 2, pigeon: 8 };
+const STEPS = { cible: 5, fleches: 6, contraire: 6, ordre: 12, bulles: 12, jumeaux: 2, pigeon: 8, mouche: 3, coffre: 3, fil: 10 };
+// Attendre un signal caché à t.at ms : taper avant = faux départ
+const WAIT = ['pareil', 'feinte', 'son'];
+const DECOYS = ['buzz', 'pop', 'verre', 'whoosh', 'tac'];
+export const ACTIONS = ['tape', 'gauche', 'droite', 'haut', 'bas', 'rien'];
+// Nombre au hasard entre deux réglages (…MinMs, …MaxMs)
+const between = (k) => RFX[`${k}MinMs`] + crypto.randomInt(Math.max(1, RFX[`${k}MaxMs`] - RFX[`${k}MinMs`]));
 const BIRDS = [['🕊️', 'Pigeon', 1], ['✈️', 'Avion', 1], ['🦋', 'Papillon', 1], ['🐝', 'Abeille', 1], ['🚁', 'Hélicoptère', 1], ['🦅', 'Aigle', 1],
   ['🦆', 'Canard', 1], ['🦇', 'Chauve-souris', 1], ['🐞', 'Coccinelle', 1], ['🦟', 'Moustique', 1], ['🦜', 'Perroquet', 1], ['🦉', 'Chouette', 1],
   ['🦢', 'Cygne', 1], ['🦩', 'Flamant rose', 1], ['🚀', 'Fusée', 1],
@@ -180,12 +211,113 @@ export class ReflexesGame extends BaseGame {
       const m = 3 + crypto.randomInt(7); // la bonne paire sort en 4e à 10e
       const frames = Array.from({ length: m }, () => shuffle([...TWINS]).slice(0, 2));
       const e = TWINS[crypto.randomInt(TWINS.length)];
-      Object.assign(this.trial, { frames: [...frames, [e, e]], match: m });
+      Object.assign(this.trial, { frames: [...frames, [e, e]], at: m * RFX.pareilStepMs });
     }
     if (this.type === 'zone') this.trial.center = r2(0.2 + Math.random() * 0.6);
+    this.makeMore(this.trial);
     this.phase = 'ready';
     this.schedule(RFX.readyMs, () => this.go());
     this.changed();
+  }
+
+  // Épreuves de la 0.51. t.show = ce que les écrans reçoivent au départ, t.ms = durée
+  makeMore(t) {
+    switch (t.type) {
+      case 'soleil': {
+        const stops = [];
+        for (let ms = between('soleilGo'); ms < RFX.soleilMs;) {
+          const end = ms + between('soleilStop');
+          stops.push([ms, end]);
+          ms = end + between('soleilGo');
+        }
+        t.max = 100; // n = chemin parcouru, en %
+        t.show = { stops, need: RFX.soleilNeedMs, grace: RFX.soleilGraceMs };
+        t.ms = RFX.soleilMs;
+        break;
+      }
+      case 'feinte': {
+        const lights = [[0, 0]]; // 0 rouge, 1 à 5 autres couleurs, 9 vert
+        let ms = RFX.feinteFirstMs;
+        for (const c of shuffle([1, 2, 3, 4, 5]).slice(0, 2 + crypto.randomInt(3))) { lights.push([ms, c]); ms += between('feinte'); }
+        t.at = ms;
+        t.show = { lights: [...lights, [ms, 9]] };
+        t.ms = ms + RFX.feinteExtraMs;
+        break;
+      }
+      case 'son': {
+        const sounds = [];
+        let ms = RFX.sonFirstMs + crypto.randomInt(RFX.sonFirstMs);
+        for (const d of shuffle([...DECOYS]).slice(0, 1 + crypto.randomInt(3))) { sounds.push([ms, d]); ms += between('son'); }
+        t.at = ms;
+        t.show = { sounds: [...sounds, [ms, 'clochette']] };
+        t.ms = ms + RFX.sonExtraMs;
+        break;
+      }
+      case 'meche':
+        t.at = between('meche');
+        t.show = { at: t.at };
+        t.ms = t.at + RFX.mecheExtraMs;
+        break;
+      case 'attrape': {
+        const drops = [];
+        let ms = between('attrape');
+        for (let i = 0; i < 6; i++) { drops.push([ms, r2(0.1 + Math.random() * 0.8)]); ms += between('attrape'); }
+        t.max = drops.length;
+        t.show = { drops, fall: RFX.attrapeFallMs };
+        t.ms = drops.at(-1)[0] + RFX.attrapeFallMs + RFX.mecheExtraMs;
+        break;
+      }
+      case 'mouche': // trajectoire : vitesses (rad/s) et départs, une par coup réussi, de plus en plus vite
+        t.show = { flies: [0, 1, 2].map((i) => [r2(1.7 + i * 0.35 + Math.random() * 0.6), r2(Math.random() * 6), r2(2.1 + i * 0.35 + Math.random() * 0.6), r2(Math.random() * 6)]) };
+        break;
+      case 'coffre': {
+        const notches = [r2(0.3 + Math.random() * 0.5)]; // en tours ; l'aiguille part d'en haut (0)
+        while (notches.length < 3) notches.push(r2((notches.at(-1) + 0.25 + Math.random() * 0.5) % 1));
+        t.show = { notches, period: RFX.coffrePeriodMs };
+        break;
+      }
+      case 'tranche': {
+        const kinds = shuffle([...Array(12).fill(1), ...Array(4).fill(0)]); // 1 fruit, 0 bombe
+        let ms = 300;
+        const items = kinds.map((k) => {
+          const x = r2(0.12 + Math.random() * 0.76);
+          const it = [ms, x, r2(0.12 + Math.random() * 0.76 - x), k ? 1 + crypto.randomInt(6) : 0];
+          ms += between('tranche');
+          return it;
+        });
+        t.max = 12;
+        t.show = { items, air: RFX.trancheAirMs };
+        t.ms = items.at(-1)[0] + RFX.trancheAirMs + 300;
+        break;
+      }
+      case 'fil': {
+        const pts = [];
+        let left = crypto.randomInt(2) === 1;
+        for (let i = 0; i < 7; i++) {
+          pts.push([r2((left ? 0.12 : 0.62) + Math.random() * 0.26), r2(0.93 - i * 0.145)]);
+          left = !left;
+        }
+        t.show = { pts };
+        break;
+      }
+      case 'jacques': {
+        const said = shuffle([1, 1, 1, 1, 1, 0, 0, 0]);
+        const rien = said.lastIndexOf(1); // une seule fois : « Jacques a dit : ne touche pas ! »
+        let prev = -1;
+        t.show = {
+          orders: said.map((j, i) => {
+            let a;
+            do a = crypto.randomInt(5); while (a === prev);
+            prev = a;
+            return [j, i === rien ? 'rien' : ACTIONS[a]];
+          }),
+          step: RFX.jacquesStepMs,
+        };
+        t.max = 8;
+        t.ms = 8 * RFX.jacquesStepMs + 500;
+        break;
+      }
+    }
   }
 
   go() {
@@ -222,10 +354,20 @@ export class ReflexesGame extends BaseGame {
       case 'taupes':
       case 'pareil':
       case 'zone':
+      case 'soleil':
+      case 'feinte':
+      case 'son':
+      case 'meche':
+      case 'attrape':
+      case 'mouche':
+      case 'coffre':
+      case 'tranche':
+      case 'fil':
+      case 'jacques':
         this.phase = 'go';
         t.startedAt = Date.now();
         this.schedule(t.type === 'chrono' ? t.target + RFX.chronoExtraMs
-          : t.type === 'pareil' ? t.match * RFX.pareilStepMs + RFX.pareilExtraMs : RFX[`${t.type}Ms`], () => this.result());
+          : t.type === 'pareil' ? t.at + RFX.pareilExtraMs : t.ms ?? RFX[`${t.type}Ms`], () => this.result());
         break;
       case 'compte':
         this.phase = 'show';
@@ -283,16 +425,29 @@ export class ReflexesGame extends BaseGame {
         if (this.phase !== 'go') return;
         const e = Math.max(0, Math.min(30, Math.floor(Number(m.e) || 0)));
         t.results.set(p.pid, { rt: Math.max(this.rt(m), STEPS[t.type] * RFX.minRt) + e * RFX.arrowPenaltyMs, ok: true, e });
-      } else if (t.type === 'taupes') {
-        // n = taupes tapées − bombes ; à égalité, le plus rapide (rt = temps de réaction cumulé)
+      } else if (t.type === 'soleil') {
+        if (this.phase !== 'go' || t.results.get(p.pid)?.n >= 100) return; // arrivé : c'est fini
+        const seen = Date.now() - t.startedAt + 300;
+        const n = Math.max(0, Math.min(Math.floor(Number(m.n) || 0), 100, Math.floor((seen / RFX.soleilNeedMs) * 100)));
+        t.results.set(p.pid, { n, rt: Math.max(0, Math.min(Math.floor(Number(m.rt) || 0), seen)), ok: true });
+        if (this.active().every((x) => t.results.get(x.pid)?.n >= 100)) this.schedule(600, () => this.result());
+        return this.changedSoon();
+      } else if (MULTI.includes(t.type)) {
+        // n = taupes tapées − bombes (ou objets, fruits, ordres) ; à égalité, le plus rapide (rt = temps de réaction cumulé)
         if (this.phase !== 'go') return;
         const n = Math.max(0, Math.min(Math.floor(Number(m.n) || 0), t.max));
         t.results.set(p.pid, { n, rt: Math.max(n * RFX.minRt, Math.floor(Number(m.rt) || 0)), ok: true });
         return this.changedSoon();
-      } else if (t.type === 'pareil') {
+      } else if (t.type === 'meche') {
+        if (this.phase !== 'go') return;
+        // rt = temps qui restait avant l'explosion ; trop tard = explosé (compté comme un faux départ)
+        const v = t.at - Math.max(0, Math.round(Number(m.rt) || 0));
+        if (v <= 0) t.falseStart.add(p.pid);
+        else t.results.set(p.pid, { rt: v, ok: true });
+      } else if (WAIT.includes(t.type)) {
         if (this.phase !== 'go') return;
         const seen = Date.now() - t.startedAt;
-        const v = Math.min(Math.round(Number(m.rt) || 0), seen + 300) - t.match * RFX.pareilStepMs;
+        const v = Math.min(Math.round(Number(m.rt) || 0), seen + 300) - t.at;
         if (v < 0) t.falseStart.add(p.pid);
         else t.results.set(p.pid, { rt: Math.max(RFX.minRt, v), ok: true });
       } else if (t.type === 'zone') {
@@ -370,6 +525,7 @@ export class ReflexesGame extends BaseGame {
     }
     // Ce que les téléphones doivent afficher, seulement une fois l'épreuve lancée
     if (this.phase === 'go' || this.phase === 'result') {
+      if (t.show) Object.assign(s, t.show);
       if (t.type === 'cible') s.targets = t.targets;
       if (t.type === 'fleches' || t.type === 'contraire') s.arrows = t.arrows;
       if (t.type === 'ordre') s.nums = t.nums;

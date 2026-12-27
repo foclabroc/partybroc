@@ -40,8 +40,9 @@ class Sfx {
   }
 
   /// Joue un bruitage (sans jamais bloquer ni lever d'erreur)
-  void play(String name, {double vol = 1}) {
-    if (muted || _players.isEmpty) return;
+  /// [always] : même avec les bruitages coupés (l'épreuve « Au son » se joue à l'oreille)
+  void play(String name, {double vol = 1, bool always = false}) {
+    if ((muted && !always) || _players.isEmpty) return;
     final a = _players[_next];
     _next = (_next + 1) % _players.length;
     unawaited(() async {
@@ -77,6 +78,34 @@ class SfxDirector {
   DateTime _mngPop = DateTime(2000);
 
   static const _askPhases = {'question', 'ask', 'vote', 'write', 'draw', 'go'};
+
+  // Course de réflexes : épreuves qui ont leurs propres bruits
+  bool _rfxSounds(Map<String, dynamic> live, int endsIn) {
+    final from = ((live['duration'] as num?)?.toInt() ?? 0) - endsIn;
+    void at(Object? ms, String name, {double vol = 1, bool always = false}) {
+      final d = (ms as num).toInt() - from;
+      if (d >= 0) _ticks.add(Timer(Duration(milliseconds: d), () => Sfx.instance.play(name, vol: vol, always: always)));
+    }
+
+    List rows(String k) => (live[k] as List?) ?? const [];
+    switch (live['type']) {
+      case 'son':
+        for (final s in rows('sounds')) {
+          at(s[0], s[1] as String, always: true);
+        }
+      case 'soleil':
+        for (final s in rows('stops')) {
+          at(s[0], 'buzz', vol: .7);
+        }
+      case 'meche':
+        at(live['at'], 'boom');
+      case 'feinte' || 'pareil':
+        break;
+      default:
+        return false;
+    }
+    return true;
+  }
 
   void onRoom(Map<String, dynamic> room) {
     final players = (room['players'] as List?)?.length ?? 0;
@@ -115,6 +144,8 @@ class SfxDirector {
       Sfx.instance.play(checked['ok'] == true ? 'ding' : 'buzz');
     } else if (live['id'] == 'fatal' && (phase == 'duel' || phase == 'out')) {
       _fatal(live, phase);
+    } else if (phase == 'go' && live['id'] == 'reflexes' && _rfxSounds(live, endsIn)) {
+      // les bruits de l'épreuve, sans tic-tac : il annoncerait le moment de taper
     } else if (_askPhases.contains(phase) && live['id'] == 'blindtest') {
       // Blind test : rien par-dessus l'extrait
     } else if (_askPhases.contains(phase)) {
