@@ -86,6 +86,10 @@ class _PlayScreenState extends State<PlayScreen> {
   late final _code = TextEditingController(text: (widget.initialCode ?? '').toUpperCase());
   final _pw = TextEditingController();
   bool _showScreen = false; // salon permanent : l'écran du jeu aussi sur le téléphone (masqué à chaque début de partie)
+  // Salon normal : aucun écran sur la même connexion que ce téléphone (joueur à distance). Ne change
+  // jamais pendant une partie : l'écran serait reconstruit (clavier refermé, tracé perdu).
+  bool _far = false;
+  bool _farSfx = false; // sons de la TV sur le téléphone dans un salon normal (à activer soi-même)
   bool _phoneSfx = true; // salon permanent : les bruitages de la TV aussi sur le téléphone
   final _sfx = SfxDirector();
   final _voice = VoiceDirector();
@@ -121,6 +125,7 @@ class _PlayScreenState extends State<PlayScreen> {
     _prefs = prefs;
     _profile = await Profile.load(prefs);
     _phoneSfx = prefs.getBool('phone_sfx') ?? true;
+    _farSfx = prefs.getBool('far_sfx') ?? false;
     TurnAlert.instance.enabled = prefs.getBool('turn_alert') ?? true;
     MngLive.sound = prefs.getBool('answer_sfx') ?? true;
     _sCode = prefs.getString('s_code');
@@ -254,23 +259,25 @@ class _PlayScreenState extends State<PlayScreen> {
         setState(() => _step = _Step.lobby);
       case 'room':
         final wasLive = _room?.live != null;
+        final sameRoom = _room?.code == (m['room'] as Map)['code'];
         setState(() {
           _room = RoomView.fromJson(m['room'] as Map<String, dynamic>);
+          if (!wasLive || !sameRoom) _far = m['far'] == true;
           // Début de partie : l'écran du jeu est masqué (bouton « Voir l'écran du jeu » pour l'afficher)
           if (!wasLive && _room!.live != null) _showScreen = false;
           _you = m['you'] as Map<String, dynamic>?;
         });
         // « À toi de jouer ! » : son et vibration quand c'est mon tour
         TurnAlert.instance.onState(_room!.live?['id'] as String?, _you);
-        // Joueur à distance (salon permanent) : les mêmes bruitages que la TV, s'il le veut
-        if (_room!.perm && _phoneSfx) {
+        // Joueur à distance : les mêmes bruitages que la TV, s'il le veut
+        if (_tvSounds) {
           Sfx.instance.init();
           Voice.instance.init();
           _sfx.onRoom(m['room'] as Map<String, dynamic>);
           _voice.onRoom(m['room'] as Map<String, dynamic>);
         }
         // Blind test : l'extrait aussi sur le téléphone des joueurs à distance
-        BtAudio.instance.onRoom(m['room'] as Map<String, dynamic>, enabled: _room!.perm && _phoneSfx);
+        BtAudio.instance.onRoom(m['room'] as Map<String, dynamic>, enabled: _tvSounds);
       case 'draw':
         DrawBoard.route(m);
       case 'duel_found' || 'duel_miss':
@@ -467,7 +474,7 @@ class _PlayScreenState extends State<PlayScreen> {
         if (live == null && room.soiree != null && room.soiree!.step != 'game') {
           return PhoneSoiree(room: room, myPid: _myPid, isHost: room.hostPid == _myPid, send: _sock.send);
         }
-        if (live != null && room.perm) return _withScreen(room, _play(room));
+        if (live != null && (room.perm || _far)) return _withScreen(room, _play(room));
         if (live != null) return _play(room);
         return _LobbyView(
           room: room,
@@ -475,7 +482,8 @@ class _PlayScreenState extends State<PlayScreen> {
           onEdit: _editProfile,
           onLeave: _leave,
           send: _sock.send,
-          phoneSfx: _phoneSfx,
+          far: _far,
+          phoneSfx: room.perm ? _phoneSfx : _farSfx,
           turnAlert: TurnAlert.instance.enabled,
           onTurnAlert: (v) {
             _prefs?.setBool('turn_alert', v);
@@ -519,9 +527,13 @@ class _PlayScreenState extends State<PlayScreen> {
     );
   }
 
+  // Sons de la TV aussi sur ce téléphone ?
+  bool get _tvSounds => _room != null && (_room!.perm ? _phoneSfx : _far && _farSfx);
+
   void _setPhoneSfx(bool v) {
-    _prefs?.setBool('phone_sfx', v);
-    setState(() => _phoneSfx = v);
+    final perm = _room?.perm == true;
+    _prefs?.setBool(perm ? 'phone_sfx' : 'far_sfx', v);
+    setState(() => perm ? _phoneSfx = v : _farSfx = v);
     if (v) {
       Sfx.instance.init().then((_) => Sfx.instance.play('pop'));
     }
@@ -531,7 +543,7 @@ class _PlayScreenState extends State<PlayScreen> {
     setState(() => _showScreen = v);
   }
 
-  // Salon permanent (joueurs à distance) : ce que montre la TV, en petit au-dessus des
+  // Salon permanent, ou joueur à distance d'un salon normal (`_far`) : ce que montre la TV, en petit au-dessus des
   // commandes. Un appui le masque ou le réaffiche.
   // L'écran rétrécit pour laisser au jeu sa hauteur (620 px) : les commandes du bas restent
   // visibles sans avoir à faire défiler (au pire 110 px d'écran). S'il n'y a quand même pas la
@@ -841,6 +853,7 @@ class _LobbyView extends StatelessWidget {
     required this.onEdit,
     required this.onLeave,
     required this.send,
+    required this.far,
     required this.phoneSfx,
     required this.onPhoneSfx,
     required this.turnAlert,
@@ -852,7 +865,7 @@ class _LobbyView extends StatelessWidget {
 
   final VoidCallback onStats;
 
-  final bool phoneSfx, turnAlert, answerSfx;
+  final bool far, phoneSfx, turnAlert, answerSfx;
   final ValueChanged<bool> onPhoneSfx, onTurnAlert, onAnswerSfx;
   final RoomView room;
   final String? myPid;
@@ -998,7 +1011,7 @@ class _LobbyView extends StatelessWidget {
               Text(game?.fullTitle ?? '…', textAlign: TextAlign.center, style: Lt.t(24, weight: 700)),
               const SizedBox(height: 6),
               Text(
-                '${room.host?.name ?? 'L’hôte'} choisit le jeu. ${room.perm ? 'Ça va commencer !' : 'Regarde la TV !'}',
+                '${room.host?.name ?? 'L’hôte'} choisit le jeu. ${room.perm || far ? 'Ça va commencer !' : 'Regarde la TV !'}',
                 textAlign: TextAlign.center,
                 style: Lt.t(15, weight: 600, color: Lt.blue),
               ),
@@ -1105,6 +1118,18 @@ class _LobbyView extends StatelessWidget {
                 icon: const Text('🏆'),
                 label: Text('Classements (du jour, de tous les temps)', style: Lt.t(15, weight: 600, color: Lt.blue)),
               ),
+            ],
+          ),
+
+        // ---- Joueur à distance (salon normal) ----
+        if (!room.perm && far)
+          _Section(
+            key: const ValueKey('sec_far'),
+            title: 'Je joue à distance',
+            trailing: 'écran, sons',
+            children: [
+              Text('Pendant la partie, touche « Voir l’écran du jeu » en haut pour voir ce que montre la TV.', style: Lt.t(14, color: Lt.muted)),
+              switchTile('Sons et voix sur mon téléphone', phoneSfx, onPhoneSfx),
             ],
           ),
 

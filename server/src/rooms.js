@@ -190,7 +190,9 @@ export class Room {
       if (!p.ws) continue;
       // Chaque téléphone reçoit en plus son état perso dans le jeu (« you »)
       const you = this.game ? JSON.stringify(this.game.playerState(p.pid)) : 'null';
-      send(p.ws, `{"t":"room","room":${room},"you":${you}}`);
+      // far : aucun écran du salon sur la même connexion (joueur à distance) → « Voir l'écran du jeu »
+      const far = ![...this.tvs].some((tv) => tv.ip === p.ws.ip);
+      send(p.ws, `{"t":"room","room":${room},"you":${you}${far ? ',"far":true' : ''}}`);
     }
     this.botsTick();
   }

@@ -91,19 +91,24 @@
   const installed = matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches
     || navigator.standalone === true;
   const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (isPhone) {
+  // Téléphone ou tablette qui sert d'écran (/tv) : pareil, et à l'horizontale
+  const isTv = location.pathname.replace(/\/+$/, '') === '/tv';
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (isPhone || isTv) {
     // Plein écran au premier appui (le navigateur l'exige après un geste) ; s'il en sort
     // (geste Retour…), on y revient à l'appui suivant. Pas sur iPhone (Safari refuse).
     const el = document.documentElement;
     const goFull = () => {
       if (installed || document.fullscreenElement || !el.requestFullscreen) return;
-      el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+      el.requestFullscreen({ navigationUI: 'hide' })
+        .then(() => (isTv && screen.orientation?.lock ? screen.orientation.lock('landscape') : null))
+        .catch(() => {});
     };
-    document.addEventListener('pointerup', goFull, true);
+    if (isPhone || touch) document.addEventListener('pointerup', goFull, true);
     // Écran qui ne s'éteint pas dans un salon (repris au retour sur la page) ; l'appli le demande
-    // avec pbAwake. Sur le formulaire, le téléphone se met en veille normalement.
+    // avec pbAwake. Sur le formulaire, le téléphone se met en veille normalement. Sur /tv : toujours.
     let lock = null;
-    let awake = false;
+    let awake = isTv;
     const wake = async () => {
       if (!awake || !('wakeLock' in navigator) || document.visibilityState !== 'visible' || lock) return;
       try {
@@ -114,6 +119,7 @@
     };
     document.addEventListener('pointerup', wake, true);
     document.addEventListener('visibilitychange', wake);
+    wake();
     window.pbAwake = (on) => { awake = on; if (on) wake(); else if (lock) lock.release(); };
   }
   // Ajouter à l'écran d'accueil : Android propose une vraie installation (on garde la

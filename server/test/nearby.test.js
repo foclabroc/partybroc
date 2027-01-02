@@ -29,6 +29,18 @@ try {
   assert.equal(r2.rooms.length, 0);
   step('Autre connexion : rien de listé');
 
+  // Joueur à distance : « far » lui permet d'afficher l'écran du jeu sur son téléphone
+  const far = await client(PORT, '10.9.9.9');
+  far.send({ t: 'join', code, name: 'Léo', emoji: '🐶', color: 3, photo: '' });
+  await far.wait('joined');
+  const two = (m) => m.t === 'room' && m.room.players.length === 2;
+  assert.equal((await far.wait(two)).far, true);
+  assert.equal((await host.wait(two)).far, undefined);
+  far.send({ t: 'leave' });
+  await sleep(200);
+  far.close();
+  step('Téléphone sur une autre connexion que la TV : signalé à distance, pas les autres');
+
   host.send({ t: 'select_game', game: 'calcul' });
   await sleep(100);
   host.send({ t: 'start_game' });
